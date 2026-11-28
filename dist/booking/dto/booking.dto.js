@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.BatchUpdateBookingsDto = exports.BookingPatchDto = exports.QueryBookingDto = exports.CreatePrivateGroupDto = exports.PrivateGroupBusDto = exports.UpdateBookingDto = exports.UpdateCancellationWindowDto = exports.ConfirmBookingPaymentDto = exports.CollectBookingPaymentDto = exports.CreateWebsiteBookingDto = exports.WebsiteQuoteDto = exports.CreateBookingDto = void 0;
+exports.BatchUpdateBookingsDto = exports.BookingPatchDto = exports.QueryBookingDto = exports.CreatePrivateGroupDto = exports.PrivateGroupBusDto = exports.UpdateBookingDto = exports.UpdateCancellationWindowDto = exports.ConfirmBookingPaymentDto = exports.CollectBookingPaymentDto = exports.GuestBookingAccessDto = exports.CreateWebsiteBookingDto = exports.WebsiteQuoteDto = exports.CreateBookingDto = void 0;
 const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 const pagination_dto_1 = require("../../common/dto/pagination.dto");
@@ -362,6 +362,16 @@ __decorate([
     (0, class_validator_1.Length)(0, 2000),
     __metadata("design:type", String)
 ], CreateWebsiteBookingDto.prototype, "paymentNote", void 0);
+class GuestBookingAccessDto {
+    token;
+}
+exports.GuestBookingAccessDto = GuestBookingAccessDto;
+__decorate([
+    (0, class_validator_1.IsNotEmpty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(20, 200),
+    __metadata("design:type", String)
+], GuestBookingAccessDto.prototype, "token", void 0);
 class CollectBookingPaymentDto {
     method;
     note;

@@ -917,10 +917,26 @@ async function main() {
     },
   });
   await syncRolePermissions(guideRole.id, [
+    'assignment.read',
     'assignment.tour-report.submit',
     'booking.note.update',
   ]);
   console.log(`✅ Seeded TOUR_GUIDE role`);
+
+  const driverRole = await prisma.role.upsert({
+    where: { name: 'DRIVER' },
+    update: {},
+    create: {
+      name: 'DRIVER',
+      description: 'Driver — can view own assignments and submit tour reports',
+      isSystem: false,
+    },
+  });
+  await syncRolePermissions(driverRole.id, [
+    'assignment.read',
+    'assignment.tour-report.submit',
+  ]);
+  console.log(`✅ Seeded DRIVER role`);
 
   // 3.2 ACCOUNTING role — Accounting Room. Assigned to specific OFFICE users,
   // not to the whole office (money-lock & period-export permissions).

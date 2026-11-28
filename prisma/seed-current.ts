@@ -472,6 +472,7 @@ const ROLES: SeedRole[] = [
     "description": "Hướng dẫn viên — nộp báo cáo, ghi chú và thu/hoàn tiền của chuyến mình",
     "isSystem": false,
     "permissions": [
+      "assignment.read",
       "assignment.tour-report.submit",
       "booking.note.update"
     ]
@@ -492,6 +493,15 @@ const ROLES: SeedRole[] = [
       "provider-driver.unassign",
       "route-price.create",
       "route-price.update"
+    ]
+  },
+  {
+    "name": "DRIVER",
+    "description": "Driver — can view own assignments and submit tour reports",
+    "isSystem": false,
+    "permissions": [
+      "assignment.read",
+      "assignment.tour-report.submit"
     ]
   },
   {

@@ -415,12 +415,14 @@ export class AssignmentsController {
    * Not the Accounting Room view.
    */
   @Get(':id/money')
+  @AnyPermissions('assignment.read', 'assignment.tour-report.submit')
   tourMoney(@Param('id') id: string, @CurrentUser() actor: AuthenticatedUser) {
     return this.accountingService.tourMoney(actor, id);
   }
 
   /** Guide/driver adds their own entry to that trip's money sheet. */
   @Post(':id/money')
+  @AnyPermissions('assignment.read', 'assignment.tour-report.submit')
   addTourMoney(
     @Param('id') id: string,
     @Body() dto: CreateSettlementDto,
@@ -431,6 +433,7 @@ export class AssignmentsController {
 
   /** Guide/driver deletes an entry they just added (only while the money is not yet locked). */
   @Delete(':id/money/:settlementId')
+  @AnyPermissions('assignment.read', 'assignment.tour-report.submit')
   deleteTourMoney(
     @Param('id') id: string,
     @Param('settlementId') settlementId: string,

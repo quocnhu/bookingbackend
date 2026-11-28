@@ -115,8 +115,8 @@ let PaymentService = PaymentService_1 = class PaymentService {
         });
         return stale.length;
     }
-    async cancelPayPalOrder(bookingId, actor) {
-        const booking = await this.bookingForCustomer(bookingId, actor);
+    async cancelPayPalOrder(bookingId, actor, guestToken) {
+        const booking = await this.bookingForCustomer(bookingId, actor, guestToken);
         const result = await this.prisma.bookingPayment.updateMany({
             where: {
                 bookingId: booking.id,
@@ -134,19 +134,25 @@ let PaymentService = PaymentService_1 = class PaymentService {
                 entityId: booking.id,
                 action: 'PAYPAL_ORDER_CANCELLED',
                 afterData: { bookingRef: booking.bookingRef, count: result.count },
-                changedBy: actor.id,
+                changedBy: actor?.id ?? null,
             });
         }
         return { cancelled: result.count };
     }
     async listBookingPayments(query) {
         await this.expireStalePayPalPayments();
-        const { page, limit, payment, channel, search } = query;
+        const { page, limit, payment, channel, search, fromDate, toDate } = query;
         const where = { parentBookingId: null };
         if (payment)
             where.payment = payment;
         if (channel)
             where.channel = channel;
+        if (fromDate || toDate) {
+            where.createdAt = {
+                ...(fromDate ? { gte: new Date(fromDate) } : {}),
+                ...(toDate ? { lte: new Date(`${toDate}T23:59:59.999Z`) } : {}),
+            };
+        }
         const q = search?.trim();
         if (q) {
             where.OR = [
@@ -250,7 +256,7 @@ let PaymentService = PaymentService_1 = class PaymentService {
         }
         return body;
     }
-    async bookingForCustomer(bookingId, actor) {
+    async bookingForCustomer(bookingId, actor, guestToken) {
         const booking = await this.prisma.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -264,9 +270,15 @@ let PaymentService = PaymentService_1 = class PaymentService {
         });
         if (!booking)
             throw new common_1.NotFoundException('Booking not found');
-        if (actor.role !== client_1.RoleType.ADMIN &&
-            actor.role !== client_1.RoleType.OFFICE &&
-            booking.customerUserId !== actor.id) {
+        const isStaff = actor?.role === client_1.RoleType.ADMIN || actor?.role === client_1.RoleType.OFFICE;
+        const isOwner = !!actor?.id && booking.customerUserId === actor.id;
+        const normalizedGuestToken = (guestToken ?? '').trim();
+        const isGuest = !isOwner &&
+            !!normalizedGuestToken &&
+            booking.guestAccessToken === normalizedGuestToken &&
+            (!booking.guestAccessTokenExpiresAt ||
+                booking.guestAccessTokenExpiresAt.getTime() >= Date.now());
+        if (!isStaff && !isOwner && !isGuest) {
             throw new common_1.UnauthorizedException('This booking does not belong to you');
         }
         if (booking.status === client_1.BookingStatus.CANCELED) {
@@ -300,10 +312,10 @@ let PaymentService = PaymentService_1 = class PaymentService {
         }
         return result.converted;
     }
-    async createPayPalOrder(bookingId, actor) {
+    async createPayPalOrder(bookingId, actor, guestToken) {
         this.assertConfigured();
         await this.expireStalePayPalPayments();
-        const booking = await this.bookingForCustomer(bookingId, actor);
+        const booking = await this.bookingForCustomer(bookingId, actor, guestToken);
         const mode = await this.dispatchPolicy.getMode();
         const cutoffAt = booking.startingDate
             ? this.dispatchPolicy.cutoffFor(booking.startingDate, mode.cutoffTime)
@@ -384,8 +396,10 @@ let PaymentService = PaymentService_1 = class PaymentService {
                     providerAmount: new client_1.Prisma.Decimal(converted.value),
                     providerCurrency: converted.currency,
                     exchangeRate: new client_1.Prisma.Decimal(converted.rate),
-                    createdById: actor.id,
-                    note: 'PayPal order created',
+                    createdById: actor?.id ?? null,
+                    note: booking.customerUserId
+                        ? 'PayPal order created'
+                        : 'PayPal order created (guest checkout)',
                     rawPayload: order,
                 },
             });
@@ -486,9 +500,9 @@ let PaymentService = PaymentService_1 = class PaymentService {
         }
         return updated;
     }
-    async capturePayPalOrder(bookingId, orderId, actor, note) {
+    async capturePayPalOrder(bookingId, orderId, actor, note, guestToken) {
         this.assertConfigured();
-        const booking = await this.bookingForCustomer(bookingId, actor);
+        const booking = await this.bookingForCustomer(bookingId, actor, guestToken);
         const payment = await this.prisma.bookingPayment.findFirst({
             where: {
                 bookingId: booking.id,

@@ -31,7 +31,6 @@ export class GmailParserUtil {
     ].join(' ').toLowerCase();
 
     if (senderFields.includes('nquocnhu95book@gmail.com')) return 'tripadvisor';
-    if (senderFields.includes('nquocnhu95tourguide@gmail.com')) return 'website';
     return 'unknown';
   }
 

@@ -13,7 +13,7 @@ import { PermissionsService } from './permissions.service';
 import { AuthActivitiesService } from '@/auth-activities/auth-activities.service';
 import { DriveService } from '@/drive/drive.service';
 import { CacheService } from '@/cache/cache.service';
-import { LoginDto, RegisterDto, ChangePasswordDto, UpdateProfileDto } from './dto/auth.dto';
+import { LoginDto, ChangePasswordDto, UpdateProfileDto } from './dto/auth.dto';
 import { AuthProvider, RoleType } from '@prisma/client';
 import { AuthenticatedUser } from '@/common/interfaces/authenticated-user.interface';
 
@@ -97,24 +97,6 @@ export class AuthService {
     });
   }
 
-  async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) {
-      throw new BadRequestException('Email already registered');
-    }
-    const passwordHash = await bcrypt.hash(dto.password, 10);
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        name: dto.name,
-        passwordHash,
-        authProvider: AuthProvider.LOCAL,
-      },
-    });
-    const authUser = await this.permissionsService.toAuthenticatedUser(user.id);
-    await this.driveService.ensureUserDrive(user.id);
-    return this.issueTokens(authUser);
-  }
 
   async login(dto: LoginDto, ip: string, userAgent?: string) {
     if (await this.isIpBlocked(ip)) {
@@ -287,6 +269,9 @@ export class AuthService {
       include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
         permissions: { include: { permission: true } },
+        guideProfile: { select: { type: true } },
+        driverProfile: { select: { type: true, licenseNumber: true } },
+        provider: { select: { id: true, name: true, isCompany: true } },
       },
     });
     const authUser = await this.permissionsService.toAuthenticatedUser(userId);
@@ -302,6 +287,13 @@ export class AuthService {
       providerId: user.providerId,
       permissions: authUser.permissions,
       roles: user.roles.map((r) => r.role),
+      guideProfile: user.guideProfile ? { type: user.guideProfile.type } : null,
+      driverProfile: user.driverProfile
+        ? { type: user.driverProfile.type, licenseNumber: user.driverProfile.licenseNumber }
+        : null,
+      provider: user.provider
+        ? { id: user.provider.id, name: user.provider.name, isCompany: user.provider.isCompany }
+        : null,
     };
   }
 

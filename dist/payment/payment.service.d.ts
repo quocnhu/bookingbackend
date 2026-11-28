@@ -33,7 +33,7 @@ export declare class PaymentService {
     private pendingTtlMinutes;
     expireStalePayPalPaymentsJob(): Promise<void>;
     private expireStalePayPalPayments;
-    cancelPayPalOrder(bookingId: string, actor: AuthenticatedUser): Promise<{
+    cancelPayPalOrder(bookingId: string, actor?: AuthenticatedUser, guestToken?: string): Promise<{
         cancelled: number;
     }>;
     listBookingPayments(query: QueryBookingPaymentsDto): Promise<{
@@ -106,6 +106,7 @@ export declare class PaymentService {
             noShowReason: string | null;
             extra: Prisma.JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -121,6 +122,7 @@ export declare class PaymentService {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -137,7 +139,7 @@ export declare class PaymentService {
     private getPayPalOrder;
     private bookingForCustomer;
     private providerAmount;
-    createPayPalOrder(bookingId: string, actor: AuthenticatedUser): Promise<{
+    createPayPalOrder(bookingId: string, actor?: AuthenticatedUser, guestToken?: string): Promise<{
         orderId: string;
         status: import("@prisma/client").$Enums.PaymentRecordStatus;
         providerAmount: number;
@@ -156,7 +158,7 @@ export declare class PaymentService {
     }>;
     private captureDetails;
     private markCaptured;
-    capturePayPalOrder(bookingId: string, orderId: string, actor: AuthenticatedUser, note?: string): Promise<{
+    capturePayPalOrder(bookingId: string, orderId: string, actor?: AuthenticatedUser, note?: string, guestToken?: string): Promise<{
         status: string;
         alreadyCaptured: boolean;
         paymentId: string;

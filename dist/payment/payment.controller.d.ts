@@ -76,6 +76,7 @@ export declare class PaymentController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -91,6 +92,7 @@ export declare class PaymentController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -109,7 +111,7 @@ export declare class PaymentController {
         currency: string;
         vndPerUsd: number;
     };
-    createOrder(dto: CreatePayPalOrderDto, actor: AuthenticatedUser): Promise<{
+    createOrder(dto: CreatePayPalOrderDto, actor?: AuthenticatedUser): Promise<{
         orderId: string;
         status: import("@prisma/client").$Enums.PaymentRecordStatus;
         providerAmount: number;
@@ -126,10 +128,10 @@ export declare class PaymentController {
         bookingTotal: number;
         bookingCurrency: string;
     }>;
-    cancelOrder(dto: CancelPayPalOrderDto, actor: AuthenticatedUser): Promise<{
+    cancelOrder(dto: CancelPayPalOrderDto, actor?: AuthenticatedUser): Promise<{
         cancelled: number;
     }>;
-    captureOrder(dto: CapturePayPalOrderDto, actor: AuthenticatedUser): Promise<{
+    captureOrder(dto: CapturePayPalOrderDto, actor?: AuthenticatedUser): Promise<{
         status: string;
         alreadyCaptured: boolean;
         paymentId: string;

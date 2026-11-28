@@ -16,12 +16,22 @@ export class CreatePayPalOrderDto {
   @IsNotEmpty()
   @IsString()
   bookingId: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(20, 200)
+  guestToken?: string;
 }
 
 export class CancelPayPalOrderDto {
   @IsNotEmpty()
   @IsString()
   bookingId: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(20, 200)
+  guestToken?: string;
 }
 
 export class CapturePayPalOrderDto {
@@ -32,6 +42,11 @@ export class CapturePayPalOrderDto {
   @IsNotEmpty()
   @IsString()
   orderId: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(20, 200)
+  guestToken?: string;
 
   @IsOptional()
   @IsString()
@@ -89,4 +104,12 @@ export class QueryBookingPaymentsDto extends PaginationDto {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsDateString()
+  fromDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  toDate?: string;
 }

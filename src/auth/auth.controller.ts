@@ -8,7 +8,6 @@ import {
   ChangePasswordDto,
   LoginDto,
   RefreshTokenDto,
-  RegisterDto,
   UpdateProfileDto,
 } from '@/auth/dto/auth.dto';
 import {
@@ -40,14 +39,6 @@ export class AuthController {
     res.clearCookie(REFRESH_TOKEN_COOKIE, { path: '/' });
   }
 
-  @Public()
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @Post('register')
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
-    const tokens = await this.authService.register(dto);
-    this.setAuthCookies(res, tokens);
-    return { success: true };
-  }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60000 } })

@@ -530,6 +530,7 @@ __decorate([
 ], AssignmentsController.prototype, "verifyTourReport", null);
 __decorate([
     (0, common_1.Get)(':id/money'),
+    (0, permissions_decorator_1.AnyPermissions)('assignment.read', 'assignment.tour-report.submit'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -538,6 +539,7 @@ __decorate([
 ], AssignmentsController.prototype, "tourMoney", null);
 __decorate([
     (0, common_1.Post)(':id/money'),
+    (0, permissions_decorator_1.AnyPermissions)('assignment.read', 'assignment.tour-report.submit'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __param(2, (0, current_user_decorator_1.CurrentUser)()),
@@ -547,6 +549,7 @@ __decorate([
 ], AssignmentsController.prototype, "addTourMoney", null);
 __decorate([
     (0, common_1.Delete)(':id/money/:settlementId'),
+    (0, permissions_decorator_1.AnyPermissions)('assignment.read', 'assignment.tour-report.submit'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Param)('settlementId')),
     __param(2, (0, current_user_decorator_1.CurrentUser)()),

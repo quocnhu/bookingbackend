@@ -733,10 +733,12 @@ let BookingService = class BookingService {
         return this.quoteWebsite(dto.tourId, dto.tourType, dto.totalPax, dto.startingDate);
     }
     async createWebsite(dto, actor) {
-        if (!actor?.id)
-            throw new common_1.ForbiddenException('Please sign in to book');
+        const isGuest = !actor?.id;
+        if (isGuest && dto.payLater) {
+            throw new common_1.ForbiddenException('Please sign in with your account to use pay later. Guest checkout requires PayPal payment.');
+        }
         const quote = await this.quoteWebsite(dto.tourId, dto.tourType, dto.totalPax, dto.startingDate);
-        const payLater = !!dto.payLater;
+        const payLater = !!dto.payLater && !isGuest;
         const start = new Date(dto.startingDate);
         if (Number.isNaN(start.getTime())) {
             throw new common_1.BadRequestException('Invalid start date');
@@ -746,22 +748,40 @@ let BookingService = class BookingService {
             throw new common_1.BadRequestException(`This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply after 05:00.`);
         }
         const range = this.dispatchPolicy.dayRange(start);
-        const sameDay = await this.prisma.booking.count({
-            where: {
-                customerUserId: actor.id,
-                parentBookingId: null,
-                status: { not: client_1.BookingStatus.CANCELED },
-                startingDate: { gte: range.start, lte: range.end },
-            },
-        });
-        if (sameDay >= 3) {
-            throw new common_1.BadRequestException('Each account can book at most 3 tours for the same date.');
+        if (!isGuest) {
+            const sameDay = await this.prisma.booking.count({
+                where: {
+                    customerUserId: actor.id,
+                    parentBookingId: null,
+                    status: { not: client_1.BookingStatus.CANCELED },
+                    startingDate: { gte: range.start, lte: range.end },
+                },
+            });
+            if (sameDay >= 3) {
+                throw new common_1.BadRequestException('Each account can book at most 3 tours for the same date.');
+            }
+        }
+        else {
+            const guestEmail = (dto.mail ?? '').trim().toLowerCase();
+            const recentGuests = await this.prisma.booking.count({
+                where: {
+                    customerUserId: null,
+                    channel: client_1.BookingProvider.WEBSITE,
+                    mail: { equals: guestEmail, mode: 'insensitive' },
+                    parentBookingId: null,
+                    status: { not: client_1.BookingStatus.CANCELED },
+                    createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+                },
+            });
+            if (recentGuests >= 3) {
+                throw new common_1.BadRequestException('Too many guest bookings were created for this email in the last 24 hours. Please sign in or try again later.');
+            }
         }
         const dueAt = new Date(start.getTime() + quote.durationDays * 24 * 60 * 60 * 1000);
         const payload = {
             ...dto,
             channel: client_1.BookingProvider.WEBSITE,
-            source: 'website',
+            source: isGuest ? 'website-guest' : 'website',
             payment: client_1.PaymentStatus.PENDING,
             paymentMethod: payLater ? undefined : client_1.PaymentMethod.PAYPAL,
             payLater,
@@ -772,14 +792,66 @@ let BookingService = class BookingService {
                 : undefined,
             totalAmount: quote.totalAmount,
             currency: quote.currency,
-            customerUserId: actor.id,
+            customerUserId: actor?.id ?? undefined,
             lateBooking: seal.sealed,
         };
         const booking = await this.create(payload, actor);
+        let guestAccessToken;
+        if (isGuest) {
+            guestAccessToken = await this.issueGuestAccessToken(booking.id);
+        }
         if (payLater && !seal.sealed) {
             void this.mail.sendBookingConfirmation(booking.id);
         }
-        return { booking, quote };
+        return { booking, quote, guestAccessToken };
+    }
+    async issueGuestAccessToken(bookingId) {
+        const token = (0, node_crypto_1.randomUUID)().replace(/-/g, '') + (0, node_crypto_1.randomUUID)().replace(/-/g, '');
+        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        await this.prisma.booking.update({
+            where: { id: bookingId },
+            data: { guestAccessToken: token, guestAccessTokenExpiresAt: expiresAt },
+        });
+        return token;
+    }
+    async findGuestBooking(token) {
+        const normalized = (token ?? '').trim();
+        if (!normalized)
+            throw new common_1.BadRequestException('Missing guest access token');
+        const booking = await this.prisma.booking.findUnique({
+            where: { guestAccessToken: normalized },
+            include: {
+                tour: { select: { id: true, name: true, slug: true, type: true, durationDays: true, thumbnailUrl: true } },
+                assignment: { select: { id: true, code: true, status: true } },
+                payments: {
+                    where: { provider: 'PAYPAL' },
+                    orderBy: { createdAt: 'desc' },
+                    take: 5,
+                    select: { id: true, status: true, providerOrderId: true, providerCaptureId: true, amount: true, currency: true, providerAmount: true, providerCurrency: true, createdAt: true, paidAt: true, note: true },
+                },
+            },
+        });
+        if (!booking)
+            throw new common_1.NotFoundException('Booking not found');
+        if (booking.guestAccessTokenExpiresAt &&
+            booking.guestAccessTokenExpiresAt.getTime() < Date.now()) {
+            throw new common_1.ForbiddenException('This booking link has expired. Please contact support.');
+        }
+        const mode = await this.dispatchPolicy.getMode();
+        const unpaid = (0, unpaid_booking_util_1.isUnpaidPayPalBooking)(booking);
+        const cutoffAt = booking.startingDate
+            ? this.dispatchPolicy.cutoffFor(booking.startingDate, mode.cutoffTime)
+            : null;
+        const autoCancelAt = unpaid ? (0, unpaid_booking_util_1.unpaidCancelAt)(booking.createdAt, cutoffAt) : null;
+        return {
+            ...booking,
+            guestAccessToken: undefined,
+            unpaid,
+            autoCancelAt: autoCancelAt?.toISOString() ?? null,
+            canRetryPayment: unpaid &&
+                !!autoCancelAt &&
+                Date.now() <= autoCancelAt.getTime(),
+        };
     }
     async create(dto, actor) {
         this.assertBookingContactFields(dto);

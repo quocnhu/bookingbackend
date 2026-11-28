@@ -16,6 +16,7 @@ const client_1 = require("@prisma/client");
 const pagination_dto_1 = require("../../common/dto/pagination.dto");
 class CreatePayPalOrderDto {
     bookingId;
+    guestToken;
 }
 exports.CreatePayPalOrderDto = CreatePayPalOrderDto;
 __decorate([
@@ -23,8 +24,15 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreatePayPalOrderDto.prototype, "bookingId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(20, 200),
+    __metadata("design:type", String)
+], CreatePayPalOrderDto.prototype, "guestToken", void 0);
 class CancelPayPalOrderDto {
     bookingId;
+    guestToken;
 }
 exports.CancelPayPalOrderDto = CancelPayPalOrderDto;
 __decorate([
@@ -32,9 +40,16 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CancelPayPalOrderDto.prototype, "bookingId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(20, 200),
+    __metadata("design:type", String)
+], CancelPayPalOrderDto.prototype, "guestToken", void 0);
 class CapturePayPalOrderDto {
     bookingId;
     orderId;
+    guestToken;
     note;
 }
 exports.CapturePayPalOrderDto = CapturePayPalOrderDto;
@@ -48,6 +63,12 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CapturePayPalOrderDto.prototype, "orderId", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(20, 200),
+    __metadata("design:type", String)
+], CapturePayPalOrderDto.prototype, "guestToken", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
@@ -110,6 +131,8 @@ class QueryBookingPaymentsDto extends pagination_dto_1.PaginationDto {
     payment;
     channel;
     search;
+    fromDate;
+    toDate;
 }
 exports.QueryBookingPaymentsDto = QueryBookingPaymentsDto;
 __decorate([
@@ -127,4 +150,14 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], QueryBookingPaymentsDto.prototype, "search", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)(),
+    __metadata("design:type", String)
+], QueryBookingPaymentsDto.prototype, "fromDate", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsDateString)(),
+    __metadata("design:type", String)
+], QueryBookingPaymentsDto.prototype, "toDate", void 0);
 //# sourceMappingURL=payment.dto.js.map

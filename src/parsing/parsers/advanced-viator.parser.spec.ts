@@ -191,11 +191,11 @@ describe('AdvancedViatorParser — cancellation / amendment', () => {
   it('claims a cancellation forwarded by a sender routed to this template', () => {
     const previous = process.env.MAIL_TEMPLATE_PREFIX_RULES;
     process.env.MAIL_TEMPLATE_PREFIX_RULES =
-      'from:nquocnhu95tourguide@gmail.com=advancedViator';
+      'from:nquocnhu95book@gmail.com=advancedViator';
     try {
       const mail = {
         subject: 'Your Viator booking BR-1457720525 has been cancelled',
-        from: 'nquocnhu95tourguide@gmail.com',
+        from: 'nquocnhu95book@gmail.com',
         body: 'Booking Reference: BR-1457720525\nYour booking has been cancelled.',
       };
       expect(parser.canParse(mail)).toBe(true);

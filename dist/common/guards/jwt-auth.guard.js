@@ -27,12 +27,11 @@ let JwtAuthGuard = class JwtAuthGuard {
             context.getHandler(),
             context.getClass(),
         ]);
-        if (isPublic) {
-            return true;
-        }
         const request = context.switchToHttp().getRequest();
         const token = this.extractToken(request);
         if (!token) {
+            if (isPublic)
+                return true;
             throw new common_1.UnauthorizedException('Authentication required');
         }
         try {
@@ -41,6 +40,8 @@ let JwtAuthGuard = class JwtAuthGuard {
             return true;
         }
         catch {
+            if (isPublic)
+                return true;
             throw new common_1.UnauthorizedException('Invalid or expired token');
         }
     }

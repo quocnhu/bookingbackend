@@ -33,11 +33,6 @@ let AuthController = class AuthController {
         res.clearCookie(cookies_1.ACCESS_TOKEN_COOKIE, { path: '/' });
         res.clearCookie(cookies_1.REFRESH_TOKEN_COOKIE, { path: '/' });
     }
-    async register(dto, res) {
-        const tokens = await this.authService.register(dto);
-        this.setAuthCookies(res, tokens);
-        return { success: true };
-    }
     async login(dto, req, res) {
         const tokens = await this.authService.login(dto, req.ip, req.headers?.['user-agent']);
         this.setAuthCookies(res, tokens);
@@ -114,16 +109,6 @@ let AuthController = class AuthController {
     }
 };
 exports.AuthController = AuthController;
-__decorate([
-    (0, public_decorator_1.Public)(),
-    (0, throttler_1.Throttle)({ default: { limit: 5, ttl: 60000 } }),
-    (0, common_1.Post)('register'),
-    __param(0, (0, common_1.Body)()),
-    __param(1, (0, common_1.Res)({ passthrough: true })),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [auth_dto_1.RegisterDto, Object]),
-    __metadata("design:returntype", Promise)
-], AuthController.prototype, "register", null);
 __decorate([
     (0, public_decorator_1.Public)(),
     (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),

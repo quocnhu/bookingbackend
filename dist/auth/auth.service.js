@@ -131,24 +131,6 @@ let AuthService = class AuthService {
             userAgent,
         });
     }
-    async register(dto) {
-        const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-        if (existing) {
-            throw new common_1.BadRequestException('Email already registered');
-        }
-        const passwordHash = await bcrypt.hash(dto.password, 10);
-        const user = await this.prisma.user.create({
-            data: {
-                email: dto.email,
-                name: dto.name,
-                passwordHash,
-                authProvider: client_1.AuthProvider.LOCAL,
-            },
-        });
-        const authUser = await this.permissionsService.toAuthenticatedUser(user.id);
-        await this.driveService.ensureUserDrive(user.id);
-        return this.issueTokens(authUser);
-    }
     async login(dto, ip, userAgent) {
         if (await this.isIpBlocked(ip)) {
             throw new common_1.UnauthorizedException('Too many failed attempts from this IP. Try again later.');
@@ -308,6 +290,9 @@ let AuthService = class AuthService {
             include: {
                 roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
                 permissions: { include: { permission: true } },
+                guideProfile: { select: { type: true } },
+                driverProfile: { select: { type: true, licenseNumber: true } },
+                provider: { select: { id: true, name: true, isCompany: true } },
             },
         });
         const authUser = await this.permissionsService.toAuthenticatedUser(userId);
@@ -323,6 +308,13 @@ let AuthService = class AuthService {
             providerId: user.providerId,
             permissions: authUser.permissions,
             roles: user.roles.map((r) => r.role),
+            guideProfile: user.guideProfile ? { type: user.guideProfile.type } : null,
+            driverProfile: user.driverProfile
+                ? { type: user.driverProfile.type, licenseNumber: user.driverProfile.licenseNumber }
+                : null,
+            provider: user.provider
+                ? { id: user.provider.id, name: user.provider.name, isCompany: user.provider.isCompany }
+                : null,
         };
     }
     async changePassword(userId, dto) {

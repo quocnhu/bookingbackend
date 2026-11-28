@@ -1,14 +1,11 @@
 import type { Response } from 'express';
 import { AuthService } from "./auth.service";
-import { ChangePasswordDto, LoginDto, RefreshTokenDto, RegisterDto, UpdateProfileDto } from "./dto/auth.dto";
+import { ChangePasswordDto, LoginDto, RefreshTokenDto, UpdateProfileDto } from "./dto/auth.dto";
 export declare class AuthController {
     private readonly authService;
     constructor(authService: AuthService);
     private setAuthCookies;
     private clearAuthCookies;
-    register(dto: RegisterDto, res: Response): Promise<{
-        success: boolean;
-    }>;
     login(dto: LoginDto, req: any, res: Response): Promise<{
         success: boolean;
     }>;
@@ -51,6 +48,18 @@ export declare class AuthController {
             description: string | null;
             isSystem: boolean;
         })[];
+        guideProfile: {
+            type: import("@prisma/client").$Enums.GuideType;
+        } | null;
+        driverProfile: {
+            type: import("@prisma/client").$Enums.DriverType;
+            licenseNumber: string;
+        } | null;
+        provider: {
+            id: string;
+            name: string;
+            isCompany: boolean;
+        } | null;
     }>;
     updateProfile(userId: string, dto: UpdateProfileDto): Promise<{
         id: string;
@@ -83,6 +92,18 @@ export declare class AuthController {
             description: string | null;
             isSystem: boolean;
         })[];
+        guideProfile: {
+            type: import("@prisma/client").$Enums.GuideType;
+        } | null;
+        driverProfile: {
+            type: import("@prisma/client").$Enums.DriverType;
+            licenseNumber: string;
+        } | null;
+        provider: {
+            id: string;
+            name: string;
+            isCompany: boolean;
+        } | null;
     }>;
     changePassword(userId: string, dto: ChangePasswordDto): Promise<{
         message: string;

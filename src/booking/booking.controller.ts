@@ -8,6 +8,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { BookingService } from './booking.service';
 import {
   BatchUpdateBookingsDto,
@@ -16,6 +17,7 @@ import {
   CreateBookingDto,
   CreatePrivateGroupDto,
   CreateWebsiteBookingDto,
+  GuestBookingAccessDto,
   QueryBookingDto,
   UpdateBookingDto,
   UpdateCancellationWindowDto,
@@ -27,6 +29,7 @@ import {
   AnyPermissions,
 } from '@/common/decorators/permissions.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
+import { Public } from '@/common/decorators/public.decorator';
 import type { AuthenticatedUser } from '@/common/interfaces/authenticated-user.interface';
 
 @Controller('bookings')
@@ -47,23 +50,34 @@ export class BookingController {
    * Booking Ref field. Must be declared BEFORE `:id` — otherwise the param
    * would swallow this string.
    */
-  /** Authenticated website quote. Amount is recalculated again on create. */
+  /** Public website quote. Amount is recalculated again on create. */
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('website/quote')
   quoteWebsite(@Body() dto: WebsiteQuoteDto) {
     return this.bookingService.websiteQuote(dto);
   }
 
   /**
-   * Website booking for the signed-in customer. It deliberately has no
-   * booking.create permission: customers may book, but only through this
-   * ownership-checked path.
+   * Public website booking. Signed-in users may pay later; anonymous guests
+   * may only book with PayPal and receive a secure guest access token.
    */
+  @Public()
+  @Throttle({ default: { limit: 8, ttl: 60000 } })
   @Post('website')
   createWebsite(
     @Body() dto: CreateWebsiteBookingDto,
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentUser() actor?: AuthenticatedUser,
   ) {
     return this.bookingService.createWebsite(dto, actor);
+  }
+
+  /** Guest booking access by secure token (no account required). */
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post('guest/access')
+  guestAccess(@Body() dto: GuestBookingAccessDto) {
+    return this.bookingService.findGuestBooking(dto.token);
   }
 
   @Post(':id/payment/collect')

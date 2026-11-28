@@ -4,7 +4,7 @@ import { PermissionsService } from './permissions.service';
 import { AuthActivitiesService } from "../auth-activities/auth-activities.service";
 import { DriveService } from "../drive/drive.service";
 import { CacheService } from "../cache/cache.service";
-import { LoginDto, RegisterDto, ChangePasswordDto, UpdateProfileDto } from './dto/auth.dto';
+import { LoginDto, ChangePasswordDto, UpdateProfileDto } from './dto/auth.dto';
 export declare class AuthService {
     private readonly prisma;
     private readonly jwtService;
@@ -18,10 +18,6 @@ export declare class AuthService {
     private recordIpFailure;
     private clearIpFailures;
     private recordFailedLogin;
-    register(dto: RegisterDto): Promise<{
-        accessToken: string;
-        refreshToken: string;
-    }>;
     login(dto: LoginDto, ip: string, userAgent?: string): Promise<{
         accessToken: string;
         refreshToken: string;
@@ -82,6 +78,18 @@ export declare class AuthService {
             description: string | null;
             isSystem: boolean;
         })[];
+        guideProfile: {
+            type: import("@prisma/client").$Enums.GuideType;
+        } | null;
+        driverProfile: {
+            type: import("@prisma/client").$Enums.DriverType;
+            licenseNumber: string;
+        } | null;
+        provider: {
+            id: string;
+            name: string;
+            isCompany: boolean;
+        } | null;
     }>;
     changePassword(userId: string, dto: ChangePasswordDto): Promise<{
         message: string;
@@ -117,5 +125,17 @@ export declare class AuthService {
             description: string | null;
             isSystem: boolean;
         })[];
+        guideProfile: {
+            type: import("@prisma/client").$Enums.GuideType;
+        } | null;
+        driverProfile: {
+            type: import("@prisma/client").$Enums.DriverType;
+            licenseNumber: string;
+        } | null;
+        provider: {
+            id: string;
+            name: string;
+            isCompany: boolean;
+        } | null;
     }>;
 }

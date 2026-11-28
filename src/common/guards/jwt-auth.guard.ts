@@ -18,13 +18,11 @@ export class JwtAuthGuard {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (isPublic) {
-      return true;
-    }
 
     const request = context.switchToHttp().getRequest();
     const token = this.extractToken(request);
     if (!token) {
+      if (isPublic) return true;
       throw new UnauthorizedException('Authentication required');
     }
 
@@ -33,6 +31,7 @@ export class JwtAuthGuard {
       request.user = payload as AuthenticatedUser;
       return true;
     } catch {
+      if (isPublic) return true;
       throw new UnauthorizedException('Invalid or expired token');
     }
   }

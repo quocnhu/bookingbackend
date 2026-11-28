@@ -56,6 +56,9 @@ export declare class CreateWebsiteBookingDto {
     lateBooking?: boolean;
     paymentNote?: string;
 }
+export declare class GuestBookingAccessDto {
+    token: string;
+}
 export declare class CollectBookingPaymentDto {
     method?: PaymentMethod;
     note?: string;

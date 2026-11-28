@@ -39,34 +39,39 @@ export class PaymentController {
     return this.payments.publicConfig();
   }
 
+  @Public()
   @Post('paypal/orders')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   createOrder(
     @Body() dto: CreatePayPalOrderDto,
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentUser() actor?: AuthenticatedUser,
   ) {
-    return this.payments.createPayPalOrder(dto.bookingId, actor);
+    return this.payments.createPayPalOrder(dto.bookingId, actor, dto.guestToken);
   }
 
+  @Public()
   @Post('paypal/cancel')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   cancelOrder(
     @Body() dto: CancelPayPalOrderDto,
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentUser() actor?: AuthenticatedUser,
   ) {
-    return this.payments.cancelPayPalOrder(dto.bookingId, actor);
+    return this.payments.cancelPayPalOrder(dto.bookingId, actor, dto.guestToken);
   }
 
+  @Public()
   @Post('paypal/capture')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   captureOrder(
     @Body() dto: CapturePayPalOrderDto,
-    @CurrentUser() actor: AuthenticatedUser,
+    @CurrentUser() actor?: AuthenticatedUser,
   ) {
     return this.payments.capturePayPalOrder(
       dto.bookingId,
       dto.orderId,
       actor,
       dto.note,
+      dto.guestToken,
     );
   }
 

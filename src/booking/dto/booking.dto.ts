@@ -200,7 +200,7 @@ export class WebsiteQuoteDto {
   startingDate?: string | Date;
 }
 
-/** Public/website booking, always tied to the signed-in customer account. */
+/** Public/website booking. Signed-in users may pay later; anonymous guests must pay by PayPal first. */
 export class CreateWebsiteBookingDto {
   @IsNotEmpty()
   @IsString()
@@ -290,6 +290,13 @@ export class CreateWebsiteBookingDto {
   @IsString()
   @Length(0, 2000)
   paymentNote?: string;
+}
+
+export class GuestBookingAccessDto {
+  @IsNotEmpty()
+  @IsString()
+  @Length(20, 200)
+  token: string;
 }
 
 export class CollectBookingPaymentDto {

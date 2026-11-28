@@ -684,6 +684,11 @@ model Booking {
   // send can be retried for just that guest).
   pickupReminderSentAt DateTime?
 
+  // Secure resume/view token for anonymous guest bookings (PayPal only).
+  // Returned once at creation and included in the confirmation/resume link.
+  guestAccessToken          String?   @unique
+  guestAccessTokenExpiresAt DateTime?
+
   // Booking created after the dispatch cutoff for an already-sealed date.
   // It waits on a WAITING_LIST bus until an operator places it on a real bus;
   // the confirmation mail is held until then.

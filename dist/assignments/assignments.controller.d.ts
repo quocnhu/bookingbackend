@@ -313,6 +313,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -328,6 +329,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -530,6 +532,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -545,6 +548,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -747,6 +751,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -762,6 +767,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -969,6 +975,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -984,6 +991,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -1186,6 +1194,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -1201,6 +1210,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -1403,6 +1413,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -1418,6 +1429,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -1620,6 +1632,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -1635,6 +1648,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -1837,6 +1851,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -1852,6 +1867,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -2054,6 +2070,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -2069,6 +2086,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -2271,6 +2289,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -2286,6 +2305,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -2488,6 +2508,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -2503,6 +2524,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -2756,6 +2778,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -2771,6 +2794,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;
@@ -3051,6 +3075,7 @@ export declare class AssignmentsController {
             noShowReason: string | null;
             extra: import("@prisma/client/runtime/library").JsonValue | null;
             departureTime: string | null;
+            guestAccessToken: string | null;
             rawDataId: string | null;
             customerUserId: string | null;
             paymentMethod: import("@prisma/client").$Enums.PaymentMethod | null;
@@ -3066,6 +3091,7 @@ export declare class AssignmentsController {
             paymentConfirmedByName: string | null;
             confirmationEmailSentAt: Date | null;
             pickupReminderSentAt: Date | null;
+            guestAccessTokenExpiresAt: Date | null;
             lateBooking: boolean;
             paxSequence: number;
             parentBookingId: string | null;

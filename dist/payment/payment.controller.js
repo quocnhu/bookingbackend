@@ -32,13 +32,13 @@ let PaymentController = class PaymentController {
         return this.payments.publicConfig();
     }
     createOrder(dto, actor) {
-        return this.payments.createPayPalOrder(dto.bookingId, actor);
+        return this.payments.createPayPalOrder(dto.bookingId, actor, dto.guestToken);
     }
     cancelOrder(dto, actor) {
-        return this.payments.cancelPayPalOrder(dto.bookingId, actor);
+        return this.payments.cancelPayPalOrder(dto.bookingId, actor, dto.guestToken);
     }
     captureOrder(dto, actor) {
-        return this.payments.capturePayPalOrder(dto.bookingId, dto.orderId, actor, dto.note);
+        return this.payments.capturePayPalOrder(dto.bookingId, dto.orderId, actor, dto.note, dto.guestToken);
     }
     recordOtaRemittance(dto, actor) {
         return this.payments.recordOtaRemittance(dto.bookingId, dto, actor);
@@ -65,6 +65,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], PaymentController.prototype, "paypalConfig", null);
 __decorate([
+    (0, public_decorator_1.Public)(),
     (0, common_1.Post)('paypal/orders'),
     (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
     __param(0, (0, common_1.Body)()),
@@ -74,7 +75,9 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], PaymentController.prototype, "createOrder", null);
 __decorate([
+    (0, public_decorator_1.Public)(),
     (0, common_1.Post)('paypal/cancel'),
+    (0, throttler_1.Throttle)({ default: { limit: 20, ttl: 60000 } }),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
@@ -82,6 +85,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], PaymentController.prototype, "cancelOrder", null);
 __decorate([
+    (0, public_decorator_1.Public)(),
     (0, common_1.Post)('paypal/capture'),
     (0, throttler_1.Throttle)({ default: { limit: 10, ttl: 60000 } }),
     __param(0, (0, common_1.Body)()),

@@ -17,6 +17,30 @@ describe('isResponseEmail', () => {
     ).toBe(true);
   });
 
+  it('allows forwarded booking mails even when Gmail keeps thread headers', () => {
+    expect(
+      isResponseEmail({
+        subject: "Fwd: New booking: Sun 29.Nov '26 @ 07:30",
+        inReplyTo: '<abc@example.com>',
+      }),
+    ).toBe(false);
+    expect(
+      isResponseEmail({
+        subject: 'Fw: Booking confirmation',
+        inReplyTo: '<abc@example.com>',
+      }),
+    ).toBe(false);
+  });
+
+  it('still blocks forwarded replies', () => {
+    expect(
+      isResponseEmail({
+        subject: 'Fwd: Re: Booking update',
+        inReplyTo: '<abc@example.com>',
+      }),
+    ).toBe(true);
+  });
+
   it('detects auto-reply headers', () => {
     expect(
       isResponseEmail({

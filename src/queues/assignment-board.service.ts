@@ -162,8 +162,9 @@ export class AssignmentBoardService {
 
   /**
    * Late booking after the dispatch seal: hold it on a WAITING_LIST bus for the
-   * same tour/date so the operator can drag it onto a real bus after 05:00.
-   * The booking stays PENDING (not confirmed) until it reaches a real bus.
+   * same tour/date/type/slot, using the same 12-pax cap and split behavior as
+   * in-time bookings. The booking stays PENDING until an operator places it on
+   * a real bus (from 05:00 on the departure day).
    */
   async attachToWaitingList(bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
@@ -187,16 +188,30 @@ export class AssignmentBoardService {
     endDate.setDate(endDate.getDate() + Math.max(1, durationDays - 1));
     endDate.setHours(23, 59, 59, 999);
 
-    let waiting = await this.prisma.assignment.findFirst({
+    const candidates = await this.prisma.assignment.findMany({
       where: {
         status: AssignmentStatus.WAITING_LIST,
         tourName,
         tourType: booking.tourType ?? null,
         startDate: { gte: range.start, lte: range.end },
       },
-      orderBy: { createdAt: 'asc' },
+      include: {
+        bookings: { select: { id: true, totalPax: true, departureTime: true } },
+        vehicle: { select: { capacity: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }],
     });
 
+    const requestedSlot = (booking.departureTime ?? '').trim() || null;
+    const sameSlot = (a: (typeof candidates)[number]) => {
+      if (!requestedSlot) return true;
+      const slots = (a.bookings ?? [])
+        .map((b) => (b.departureTime ?? '').trim())
+        .filter(Boolean);
+      return slots.length === 0 || slots.includes(requestedSlot);
+    };
+
+    let waiting = candidates.find((a) => sameSlot(a) && this.canFit(a, booking.totalPax ?? 0)) ?? null;
     let created = false;
     if (!waiting) {
       const existing = await this.prisma.assignment.findMany({
