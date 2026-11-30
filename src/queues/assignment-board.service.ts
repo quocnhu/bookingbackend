@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import {
   AssignmentExecutionMode,
   AssignmentOrigin,
@@ -164,7 +165,7 @@ export class AssignmentBoardService {
    * Late booking after the dispatch seal: hold it on a WAITING_LIST bus for the
    * same tour/date/type/slot, using the same 12-pax cap and split behavior as
    * in-time bookings. The booking stays PENDING until an operator places it on
-   * a real bus (from 05:00 on the departure day).
+   * a real bus with free seats, even after the day was sealed at 21:00.
    */
   async attachToWaitingList(bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
@@ -225,7 +226,7 @@ export class AssignmentBoardService {
         })
         .filter((value) => Number.isFinite(value));
       const nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
-      waiting = await this.prisma.assignment.create({
+      const createdWaiting = await this.prisma.assignment.create({
         data: {
           code: `Waiting List Bus ${nextNumber} — ${tourName}`,
           startDate: range.start,
@@ -242,7 +243,12 @@ export class AssignmentBoardService {
           totalPax: 0,
           createdWho: 'Automatic System (late booking)',
         },
+        include: {
+          bookings: { select: { id: true, totalPax: true, departureTime: true } },
+          vehicle: { select: { capacity: true } },
+        },
       });
+      waiting = createdWaiting;
       created = true;
     }
 

@@ -9,6 +9,15 @@ export function escapeHtml(value: string | number | null | undefined): string {
     .replace(/'/g, '&#39;');
 }
 
+function mailText(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (value instanceof Date) return value.toISOString();
+  return '';
+}
+
 export function formatMailDate(value?: Date | string | null): string {
   if (!value) return '-';
   const date = value instanceof Date ? value : new Date(value);
@@ -20,6 +29,55 @@ export function formatMailDate(value?: Date | string | null): string {
     year: 'numeric',
     timeZone: MAIL_TIME_ZONE,
   }).format(date);
+}
+
+export function formatMailDateTime(value?: Date | string | null): string {
+  if (!value) return '-';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: MAIL_TIME_ZONE,
+  }).format(date);
+}
+
+type MailPickupItem = {
+  bookingRef?: unknown;
+  customerName?: unknown;
+  pickup?: unknown;
+  hotelName?: unknown;
+  address?: unknown;
+};
+
+export function formatMailPickup(
+  pickupInfo: unknown,
+  bookings?: MailPickupItem[] | null,
+): string {
+  const source = (
+    Array.isArray(pickupInfo) && pickupInfo.length > 0
+      ? pickupInfo
+      : (bookings ?? [])
+  ).filter(
+    (item): item is MailPickupItem => !!item && typeof item === 'object',
+  );
+  const parts = source
+    .map((item) => {
+      const place = mailText(
+        item.pickup ?? item.hotelName ?? item.address ?? '',
+      );
+      if (!place) return '';
+      const ref = mailText(item.bookingRef);
+      const name = mailText(item.customerName);
+      const who = [ref, name].filter(Boolean).join(' · ');
+      return who ? `${place} (${who})` : place;
+    })
+    .filter(Boolean);
+  return [...new Set(parts)].join('; ');
 }
 
 export function formatMoney(

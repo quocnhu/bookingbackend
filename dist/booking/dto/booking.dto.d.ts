@@ -93,10 +93,7 @@ export declare class UpdateBookingDto {
 }
 export declare class PrivateGroupBusDto {
     pax: number;
-    driverId?: string;
     guideId?: string;
-    vehicleId?: string;
-    providerId?: string;
     note?: string;
 }
 export declare class CreatePrivateGroupDto {

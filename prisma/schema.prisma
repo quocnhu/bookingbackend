@@ -725,8 +725,9 @@ model Booking {
   settlements Settlement[]
 
   // Provenance record when a passenger is dragged onto another bus (keeps the red colour / "MOVED from" tag)
-  movedFromBusId String?
-  movedFromBus   Assignment? @relation("MovedFromBus", fields: [movedFromBusId], references: [id], onDelete: SetNull)
+  movedFromBusId   String?
+  movedFromBus     Assignment? @relation("MovedFromBus", fields: [movedFromBusId], references: [id], onDelete: SetNull)
+  movedFromBusCode String? // Kept even when an emptied source bus is deleted
 
   createdWho String? // Who created the booking: user name or "Pub-Sub System"
 

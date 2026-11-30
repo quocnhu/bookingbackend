@@ -6,13 +6,17 @@ export interface TransportAlertCompany {
     email?: string | null;
     website?: string | null;
 }
+export interface TransportAlertDetail {
+    label: string;
+    value?: string | null;
+    highlight?: boolean;
+}
 export interface TransportAlertData {
     title: string;
     message: string;
     note?: string | null;
     reference?: string | null;
-    actionLabel?: string | null;
-    actionUrl?: string | null;
+    details?: TransportAlertDetail[];
     company?: TransportAlertCompany | null;
 }
 export interface RenderedTransportAlert {

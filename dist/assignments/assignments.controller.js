@@ -52,10 +52,10 @@ let AssignmentsController = class AssignmentsController {
     setBoardOrigin(dto) {
         return this.assignmentsService.setBoardOrigin(dto.origin);
     }
-    dispatchAllBoard(date, override, actor) {
+    dispatchAllBoard(date, providerIds, actor) {
         if (!date) {
             return this.assignmentsService.dispatchAllBoard(undefined, {
-                override,
+                providerIds,
                 actor,
             });
         }
@@ -64,7 +64,7 @@ let AssignmentsController = class AssignmentsController {
             throw new common_1.BadRequestException('Invalid dispatch date');
         }
         return this.assignmentsService.dispatchAllBoard(parsed, {
-            override,
+            providerIds,
             actor,
         });
     }
@@ -224,10 +224,10 @@ __decorate([
     (0, common_1.Post)('board/dispatch-all'),
     (0, permissions_decorator_1.Permissions)('assignment.update'),
     __param(0, (0, common_1.Body)('date')),
-    __param(1, (0, common_1.Body)('override')),
+    __param(1, (0, common_1.Body)('providerIds')),
     __param(2, (0, current_user_decorator_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Boolean, Object]),
+    __metadata("design:paramtypes", [String, Object, Object]),
     __metadata("design:returntype", void 0)
 ], AssignmentsController.prototype, "dispatchAllBoard", null);
 __decorate([

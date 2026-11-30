@@ -1,5 +1,6 @@
 import { PrismaService } from "../prisma/prisma.service";
 import { DispatchReadinessRow } from './dispatch-readiness.template';
+import type { TransportAlertDetail } from './transport-alert.template';
 export type MailSendResult = {
     sent: boolean;
     reason?: string;
@@ -24,15 +25,14 @@ export declare class MailService {
     private getTransporter;
     private company;
     private deliver;
-    sendBookingConfirmation(bookingId: string): Promise<MailSendResult>;
+    sendBookingConfirmation(bookingId: string, mode?: 'confirmed' | 'lateAccepted'): Promise<MailSendResult>;
     sendTransportAlert(input: {
         to: string[];
         title: string;
         message: string;
         note?: string | null;
         reference?: string | null;
-        actionLabel?: string | null;
-        actionUrl?: string | null;
+        details?: TransportAlertDetail[];
     }): Promise<{
         sent: number;
         reason?: string;
@@ -42,7 +42,6 @@ export declare class MailService {
         dateKey: string;
         dateLabel: string;
         rows: DispatchReadinessRow[];
-        actionUrl?: string | null;
     }): Promise<{
         sent: number;
         reason?: string;

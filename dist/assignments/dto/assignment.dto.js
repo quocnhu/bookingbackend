@@ -19,9 +19,6 @@ class CreateAssignmentDto {
     tourName;
     startDate;
     endDate;
-    vehicleId;
-    providerId;
-    driverId;
     guideId;
     executionMode;
     status;
@@ -48,21 +45,6 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", Object)
 ], CreateAssignmentDto.prototype, "endDate", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateAssignmentDto.prototype, "vehicleId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateAssignmentDto.prototype, "providerId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], CreateAssignmentDto.prototype, "driverId", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
@@ -99,9 +81,6 @@ class UpdateAssignmentDto {
     tourName;
     startDate;
     endDate;
-    vehicleId;
-    providerId;
-    driverId;
     guideId;
     executionMode;
     status;
@@ -128,21 +107,6 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     __metadata("design:type", Object)
 ], UpdateAssignmentDto.prototype, "endDate", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], UpdateAssignmentDto.prototype, "vehicleId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], UpdateAssignmentDto.prototype, "providerId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], UpdateAssignmentDto.prototype, "driverId", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
@@ -176,7 +140,7 @@ __decorate([
 ], UpdateAssignmentDto.prototype, "tripNotes", void 0);
 class UpdateAssignmentStatusDto {
     status;
-    override;
+    providerId;
 }
 exports.UpdateAssignmentStatusDto = UpdateAssignmentStatusDto;
 __decorate([
@@ -185,9 +149,9 @@ __decorate([
 ], UpdateAssignmentStatusDto.prototype, "status", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsBoolean)(),
-    __metadata("design:type", Boolean)
-], UpdateAssignmentStatusDto.prototype, "override", void 0);
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], UpdateAssignmentStatusDto.prototype, "providerId", void 0);
 class SetBoardOriginDto {
     origin;
 }

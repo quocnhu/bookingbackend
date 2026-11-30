@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import { Cron } from '@nestjs/schedule';
 import {
   AssignmentStatus,
@@ -72,7 +73,7 @@ export class UnpaidBookingCleanupService {
     }
   }
 
-  async runCleanup(now: Date = new Date()): Promise<UnpaidCleanupResult> {
+  async runCleanup(now: Date = systemNow()): Promise<UnpaidCleanupResult> {
     const result: UnpaidCleanupResult = {
       scanned: 0,
       cancelled: 0,

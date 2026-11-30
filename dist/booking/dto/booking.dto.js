@@ -550,10 +550,7 @@ __decorate([
 ], UpdateBookingDto.prototype, "notes", void 0);
 class PrivateGroupBusDto {
     pax;
-    driverId;
     guideId;
-    vehicleId;
-    providerId;
     note;
 }
 exports.PrivateGroupBusDto = PrivateGroupBusDto;
@@ -568,22 +565,7 @@ __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
-], PrivateGroupBusDto.prototype, "driverId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
 ], PrivateGroupBusDto.prototype, "guideId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], PrivateGroupBusDto.prototype, "vehicleId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], PrivateGroupBusDto.prototype, "providerId", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),

@@ -11,6 +11,7 @@ import type { FileStorage } from "../storage";
 import { DriveService } from "../drive/drive.service";
 import { MailService } from "../mail/mail.service";
 import { GuideConfirmationService } from "../guide-confirmation/guide-confirmation.service";
+import { TransportRequestsService } from "../transport-requests/transport-requests.service";
 import { DispatchPolicyService } from "../dispatch-policy/dispatch-policy.service";
 export declare class AssignmentsService {
     private readonly prisma;
@@ -23,8 +24,9 @@ export declare class AssignmentsService {
     private readonly mail;
     private readonly dispatchPolicy;
     private readonly guideConfirmation;
+    private readonly transportRequests;
     private readonly logger;
-    constructor(prisma: PrismaService, auditService: AuditService, board: AssignmentBoardService, notificationService: NotificationService, gateway: NotificationsGateway, storage: FileStorage, drive: DriveService, mail: MailService, dispatchPolicy: DispatchPolicyService, guideConfirmation: GuideConfirmationService);
+    constructor(prisma: PrismaService, auditService: AuditService, board: AssignmentBoardService, notificationService: NotificationService, gateway: NotificationsGateway, storage: FileStorage, drive: DriveService, mail: MailService, dispatchPolicy: DispatchPolicyService, guideConfirmation: GuideConfirmationService, transportRequests: TransportRequestsService);
     private include;
     findBoard(actor: AuthenticatedUser): Promise<any[]>;
     getBoardCrew(): Promise<{
@@ -160,9 +162,10 @@ export declare class AssignmentsService {
         }[];
     }>;
     dispatchAllBoard(targetDate?: Date | string, options?: {
-        override?: boolean;
         actor?: AuthenticatedUser;
         ignoreWindow?: boolean;
+        autoPickProvider?: boolean;
+        providerIds?: Record<string, string>;
     }): Promise<{
         dispatched: number;
         skipped: number;
@@ -170,6 +173,7 @@ export declare class AssignmentsService {
         skippedUnpaid: number;
         skippedUnconfirmed: number;
         skippedProvider: number;
+        providerRequested: number;
     }>;
     getBoardMode(): Promise<{
         mode: AssignmentOrigin;
@@ -191,7 +195,6 @@ export declare class AssignmentsService {
         mode: import("@prisma/client").$Enums.AssignmentOrigin;
     }>;
     private assertCrewAvailableForDates;
-    private assertProviderOwnsAssignment;
     private resolvePriceOverride;
     private decorateBoardCard;
     findAll(query: QueryAssignmentDto, actor: AuthenticatedUser): Promise<PaginatedResult<any>>;
@@ -311,6 +314,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -540,6 +544,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -759,6 +764,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -863,6 +869,7 @@ export declare class AssignmentsService {
         guideDeclineReason: string | null;
     }>;
     private assertDispatchableWindow;
+    private assertCrewWriteWindow;
     private assertNotSealed;
     getSealInfo(date: string): Promise<import("@/dispatch-policy/dispatch-policy.service").SealInfo>;
     private assertCrewAssigned;
@@ -989,6 +996,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1094,6 +1102,13 @@ export declare class AssignmentsService {
     }>;
     private sendStatusNotifications;
     private notifyAdminsOfDispatch;
+    private notifyAdminOffice;
+    private notifyGuideProviderRequested;
+    private mailUsersByIds;
+    private mailAdminOffice;
+    private mailProviderUsers;
+    private dispatchMailDetails;
+    private sendDispatchMails;
     assignBookings(id: string, dto: AssignBookingsDto, actor?: AuthenticatedUser): Promise<{
         vehicle: {
             id: string;
@@ -1210,6 +1225,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1429,6 +1445,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1648,6 +1665,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1867,6 +1885,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2089,6 +2108,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2308,6 +2328,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2527,6 +2548,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2794,6 +2816,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -3013,6 +3036,7 @@ export declare class AssignmentsService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {

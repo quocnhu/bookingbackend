@@ -13,6 +13,7 @@ import {
 } from './dispatch-readiness.template';
 import { renderPickupReminder } from './pickup-reminder.template';
 import { renderTransportAlert } from './transport-alert.template';
+import type { TransportAlertDetail } from './transport-alert.template';
 
 export type MailSendResult = {
   sent: boolean;
@@ -192,7 +193,10 @@ export class MailService {
    * claimed atomically so concurrent triggers (capture + webhook) cannot send
    * two mails; a failed send releases the claim so a later trigger can retry.
    */
-  async sendBookingConfirmation(bookingId: string): Promise<MailSendResult> {
+  async sendBookingConfirmation(
+    bookingId: string,
+    mode: 'confirmed' | 'lateAccepted' = 'confirmed',
+  ): Promise<MailSendResult> {
     try {
       if (!this.isEnabled()) return { sent: false, reason: 'DISABLED' };
       if (!this.isConfigured()) {
@@ -211,6 +215,7 @@ export class MailService {
       });
       if (!booking) return { sent: false, reason: 'BOOKING_NOT_FOUND' };
       if (
+        mode === 'confirmed' &&
         booking.lateBooking &&
         (!booking.assignment ||
           booking.assignment.status === AssignmentStatus.WAITING_LIST)
@@ -268,6 +273,7 @@ export class MailService {
             notes: booking.notes,
             tourName: booking.tour?.name ?? booking.tourName,
             durationDays: booking.tour?.durationDays,
+            lateAccepted: mode === 'lateAccepted',
           },
           company,
         );
@@ -281,7 +287,7 @@ export class MailService {
         });
 
         this.logger.log(
-          `Booking confirmation sent for ${booking.bookingRef} to ${to} (${messageId})`,
+          `${mode === 'lateAccepted' ? 'Late-booking acceptance' : 'Booking confirmation'} sent for ${booking.bookingRef} to ${to} (${messageId})`,
         );
         return { sent: true };
       } catch (error) {
@@ -315,8 +321,7 @@ export class MailService {
     message: string;
     note?: string | null;
     reference?: string | null;
-    actionLabel?: string | null;
-    actionUrl?: string | null;
+    details?: TransportAlertDetail[];
   }): Promise<{ sent: number; reason?: string }> {
     if (!this.isEnabled()) return { sent: 0, reason: 'DISABLED' };
     if (!this.isConfigured()) {
@@ -341,8 +346,7 @@ export class MailService {
         message: input.message,
         note: input.note,
         reference: input.reference,
-        actionLabel: input.actionLabel,
-        actionUrl: input.actionUrl,
+        details: input.details,
         company,
       });
       let sent = 0;
@@ -380,7 +384,6 @@ export class MailService {
     dateKey: string;
     dateLabel: string;
     rows: DispatchReadinessRow[];
-    actionUrl?: string | null;
   }): Promise<{ sent: number; reason?: string }> {
     if (!this.isEnabled()) return { sent: 0, reason: 'DISABLED' };
     if (!this.isConfigured()) {
@@ -404,8 +407,6 @@ export class MailService {
         dateKey: input.dateKey,
         dateLabel: input.dateLabel,
         rows: input.rows,
-        actionLabel: 'Open dispatch board',
-        actionUrl: input.actionUrl,
         company,
       });
       let sent = 0;

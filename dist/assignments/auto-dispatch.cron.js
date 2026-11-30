@@ -12,6 +12,7 @@ var AutoDispatchCron_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AutoDispatchCron = exports.AUTO_DISPATCH_TIMEZONE = exports.DEFAULT_AUTO_DISPATCH_CRON = exports.AUTO_DISPATCH_CRON_KEY = exports.AUTO_DISPATCH_ENABLED_KEY = void 0;
 const common_1 = require("@nestjs/common");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const schedule_1 = require("@nestjs/schedule");
 const cron_1 = require("cron");
 const client_1 = require("@prisma/client");
@@ -80,7 +81,7 @@ let AutoDispatchCron = AutoDispatchCron_1 = class AutoDispatchCron {
             if (input.enabled && !wasAuto.autoMode) {
                 updates.push({
                     key: dispatch_policy_service_1.AUTO_MODE_ACTIVATED_AT_KEY,
-                    value: new Date().toISOString(),
+                    value: (0, system_clock_util_1.systemNow)().toISOString(),
                 });
             }
         }
@@ -196,7 +197,10 @@ let AutoDispatchCron = AutoDispatchCron_1 = class AutoDispatchCron {
         }
         this.logger.log('Auto-dispatch started: auto crew + tomorrow dispatch');
         try {
-            const crewResult = await this.autoCrewService.assignMissingCrew(1);
+            const crewResult = await this.autoCrewService.assignMissingCrew({
+                horizonDays: 1,
+                ignoreWindow: true,
+            });
             this.logger.log(`Auto crew: scanned=${crewResult.scanned}, guide+${crewResult.guideAssigned}, driver+${crewResult.driverAssigned}`);
         }
         catch (error) {
@@ -212,7 +216,7 @@ let AutoDispatchCron = AutoDispatchCron_1 = class AutoDispatchCron {
         const today = this.dispatchPolicy.todayHcm();
         const tomorrow = this.dispatchPolicy.addDays(today.start, 1);
         try {
-            const dispatch = await this.assignmentsService.dispatchAllBoard(tomorrow, { ignoreWindow: true });
+            const dispatch = await this.assignmentsService.dispatchAllBoard(tomorrow, { ignoreWindow: true, autoPickProvider: true });
             this.logger.log(`Auto dispatch (${this.dispatchPolicy.dayKey(tomorrow)}): dispatched=${dispatch.dispatched}, skipped=${dispatch.skipped}, skippedOnLeave=${dispatch.skippedOnLeave}, skippedUnpaid=${dispatch.skippedUnpaid}, skippedUnconfirmed=${dispatch.skippedUnconfirmed}, skippedProvider=${dispatch.skippedProvider}`);
         }
         catch (error) {

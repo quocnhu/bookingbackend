@@ -77,6 +77,7 @@ export declare class BookingController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         };
         quote: {
@@ -181,6 +182,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     collectPayment(id: string, dto: CollectBookingPaymentDto, actor: AuthenticatedUser): Promise<{
@@ -237,6 +239,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     confirmPayment(id: string, dto: ConfirmBookingPaymentDto, actor: AuthenticatedUser): Promise<{
@@ -293,9 +296,16 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     resendConfirmation(id: string, actor: AuthenticatedUser): Promise<{
+        sent: boolean;
+        reason?: string;
+        bookingRef: string;
+        recipient: string | null;
+    }>;
+    sendLateAcceptedMail(id: string, actor: AuthenticatedUser): Promise<{
         sent: boolean;
         reason?: string;
         bookingRef: string;
@@ -448,6 +458,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     getCancellationWindow(): Promise<{
@@ -536,6 +547,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }[]>;
     updateCancellationWindow(dto: UpdateCancellationWindowDto, actor: AuthenticatedUser): Promise<{
@@ -687,6 +699,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     create(dto: CreateBookingDto, actor: AuthenticatedUser): Promise<{
@@ -743,6 +756,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     updateBatch(dto: BatchUpdateBookingsDto, actor: AuthenticatedUser): Promise<{
@@ -799,6 +813,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }[]>;
     update(id: string, dto: UpdateBookingDto, actor: AuthenticatedUser): Promise<{
@@ -855,6 +870,7 @@ export declare class BookingController {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     remove(id: string, actor: AuthenticatedUser): Promise<{

@@ -22,13 +22,14 @@ export declare class AssignmentsController {
         updated: any;
         mode: import("@prisma/client").$Enums.AssignmentOrigin;
     }>;
-    dispatchAllBoard(date?: string, override?: boolean, actor?: AuthenticatedUser): Promise<{
+    dispatchAllBoard(date?: string, providerIds?: Record<string, string>, actor?: AuthenticatedUser): Promise<{
         dispatched: number;
         skipped: number;
         skippedOnLeave: number;
         skippedUnpaid: number;
         skippedUnconfirmed: number;
         skippedProvider: number;
+        providerRequested: number;
     }>;
     getBoardSeal(date?: string): Promise<import("../dispatch-policy/dispatch-policy.service").SealInfo>;
     getAutoDispatchSettings(): Promise<import("./auto-dispatch.cron").AutoDispatchSettings>;
@@ -334,6 +335,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -553,6 +555,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -772,6 +775,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -996,6 +1000,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1215,6 +1220,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1434,6 +1440,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1653,6 +1660,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -1872,6 +1880,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2091,6 +2100,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2310,6 +2320,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2529,6 +2540,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -2799,6 +2811,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {
@@ -3096,6 +3109,7 @@ export declare class AssignmentsController {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         driver: {

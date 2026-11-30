@@ -49,6 +49,7 @@ const partners_module_1 = require("./partners/partners.module");
 const guide_confirmation_module_1 = require("./guide-confirmation/guide-confirmation.module");
 const guide_holds_module_1 = require("./guide-holds/guide-holds.module");
 const hotels_module_1 = require("./hotels/hotels.module");
+const system_clock_module_1 = require("./common/system-clock/system-clock.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -92,6 +93,7 @@ exports.AppModule = AppModule = __decorate([
             guide_confirmation_module_1.GuideConfirmationModule,
             guide_holds_module_1.GuideHoldsModule,
             hotels_module_1.HotelsModule,
+            system_clock_module_1.SystemClockModule,
             serve_static_1.ServeStaticModule.forRoot({
                 rootPath: (0, storage_1.uploadRootPath)(),
                 serveRoot: '/uploads',

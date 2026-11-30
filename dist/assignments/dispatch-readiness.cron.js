@@ -12,6 +12,7 @@ var DispatchReadinessCron_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DispatchReadinessCron = void 0;
 const common_1 = require("@nestjs/common");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const schedule_1 = require("@nestjs/schedule");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
@@ -137,7 +138,7 @@ let DispatchReadinessCron = DispatchReadinessCron_1 = class DispatchReadinessCro
             if (issues.length)
                 crewIssues.set(assignment.id, issues);
         }
-        const now = Date.now();
+        const now = (0, system_clock_util_1.systemNowMs)();
         const rows = assignments.map((assignment) => {
             const issues = [];
             const waiting = assignment.status === client_1.AssignmentStatus.WAITING_LIST;
@@ -149,7 +150,7 @@ let DispatchReadinessCron = DispatchReadinessCron_1 = class DispatchReadinessCro
                     client_1.GuideType.FREELANCE;
             const unpaid = assignment.bookings.filter((booking) => (0, unpaid_booking_util_1.isUnpaidPayPalBooking)(booking));
             if (waiting)
-                issues.push('Waiting list — place after 05:00');
+                issues.push('Waiting list — place on an in-time bus');
             issues.push(...(crewIssues.get(assignment.id) ?? []));
             if (unpaid.length > 0) {
                 const refs = unpaid
@@ -254,13 +255,11 @@ let DispatchReadinessCron = DispatchReadinessCron_1 = class DispatchReadinessCro
             },
             select: { id: true, email: true },
         });
-        const frontend = (process.env.FRONTEND_URL ?? 'http://localhost:3000').replace(/\/$/, '');
         const result = await this.mail.sendDispatchReadiness({
             to: admins.map((user) => user.email),
             dateKey,
             dateLabel: (0, mail_format_util_1.formatMailDate)(tomorrow),
             rows,
-            actionUrl: `${frontend}/bookings?tab=assignments`,
         });
         const summary = `${issueCount} of ${rows.length} bus(es) for ${(0, mail_format_util_1.formatMailDate)(tomorrow)} still need attention before the dispatch cutoff.`;
         for (const admin of admins) {

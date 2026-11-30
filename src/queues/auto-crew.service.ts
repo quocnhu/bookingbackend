@@ -8,10 +8,28 @@ import {
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditService } from '@/audit/audit.service';
 import { GuideConfirmationService } from '@/guide-confirmation/guide-confirmation.service';
+import { DispatchPolicyService } from '@/dispatch-policy/dispatch-policy.service';
 import {
   tripDayRange,
   unavailableCrewIds,
 } from '@/common/utils/crew-availability.util';
+
+export interface AutoCrewOptions {
+  /** Internal scheduled jobs may fill crew at their own cutoff. Manual actions never use this. */
+  ignoreWindow?: boolean;
+}
+
+export interface AutoCrewResult {
+  assigned: boolean;
+  updates?: {
+    guideId?: string;
+    driverId?: string;
+    providerId?: string;
+  };
+  skipped?: string;
+  windowOpensAt?: string;
+  windowClosesAt?: string;
+}
 
 /**
  * Auto-crew (the "assign guide + driver" step in bookingflow.md):
@@ -20,6 +38,8 @@ import {
  *   another trip.
  * - Only fills in missing crew (guideId/driverId = null) and never overrides the
  *   admin's manual assignment.
+ * - All crew fills use the 12:00–cutoff day-before window; only the scheduled
+ *   job that defines that cutoff may opt out internally.
  */
 @Injectable()
 export class AutoCrewService {
@@ -29,10 +49,14 @@ export class AutoCrewService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly guideConfirmation: GuideConfirmationService,
+    private readonly dispatchPolicy: DispatchPolicyService,
   ) {}
 
   /** Assign an available guide + driver to a bus if it does not yet have a full crew. */
-  async assignCrewForBus(assignmentId: string) {
+  async assignCrewForBus(
+    assignmentId: string,
+    options: AutoCrewOptions = {},
+  ): Promise<AutoCrewResult> {
     const assignment = await this.prisma.assignment.findUnique({
       where: { id: assignmentId },
       select: {
@@ -48,6 +72,17 @@ export class AutoCrewService {
       },
     });
     if (!assignment) return { assigned: false };
+    if (!options.ignoreWindow) {
+      const window = await this.dispatchPolicy.windowFor(assignment.startDate);
+      if (!window.open) {
+        return {
+          assigned: false,
+          skipped: 'OUTSIDE_DISPATCH_WINDOW',
+          windowOpensAt: window.opensAt.toISOString(),
+          windowClosesAt: window.closesAt.toISOString(),
+        };
+      }
+    }
     if (assignment.executionMode === AssignmentExecutionMode.OUTSOURCED_PARTNER)
       return { assigned: false };
     const needsGuide =
@@ -122,16 +157,17 @@ export class AutoCrewService {
         changedBy: null,
       });
     }
-    return { assigned: updates.guideId || updates.driverId, updates };
+    return { assigned: !!updates.guideId || !!updates.driverId, updates };
   }
 
   /** Fill in the missing crew for every bus with passengers within [today, +horizonDays]. */
-  async assignMissingCrew(horizonDays = 7) {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const end = new Date(startOfToday);
-    end.setDate(end.getDate() + horizonDays);
-    end.setHours(23, 59, 59, 999);
+  async assignMissingCrew(
+    input: number | { horizonDays?: number; ignoreWindow?: boolean } = {},
+  ) {
+    const horizonDays = typeof input === 'number' ? input : (input.horizonDays ?? 7);
+    const ignoreWindow = typeof input === 'object' && !!input.ignoreWindow;
+    const startOfToday = this.dispatchPolicy.todayHcm().start;
+    const end = new Date(startOfToday.getTime() + (horizonDays + 1) * 24 * 60 * 60 * 1000 - 1);
 
     const assignments = await this.prisma.assignment.findMany({
       where: {
@@ -158,7 +194,7 @@ export class AutoCrewService {
     let guideAssigned = 0;
     let driverAssigned = 0;
     for (const a of assignments) {
-      const result = await this.assignCrewForBus(a.id);
+      const result = await this.assignCrewForBus(a.id, { ignoreWindow });
       if (result.updates?.guideId) guideAssigned++;
       if (result.updates?.driverId) driverAssigned++;
     }

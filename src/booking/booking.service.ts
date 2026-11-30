@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import { randomUUID } from 'node:crypto';
 import {
   AssignmentExecutionMode,
@@ -405,6 +406,7 @@ export class BookingService {
     data: Record<string, any>,
     actorId?: string,
   ): Promise<Booking> {
+    this.assertNotPastDeparture(data.startingDate);
     const bookingRef =
       data.bookingRef ||
       data.confirmationCode ||
@@ -659,7 +661,7 @@ export class BookingService {
         unpaid,
         autoCancelAt: autoCancelAt?.toISOString() ?? null,
         canRetryPayment: unpaid
-          ? Date.now() < (autoCancelAt?.getTime() ?? 0)
+          ? systemNowMs() < (autoCancelAt?.getTime() ?? 0)
           : false,
       };
     });
@@ -708,7 +710,7 @@ export class BookingService {
     const updated = await this.prisma.booking.update({
       where: { id },
       data: {
-        paymentCollectedAt: new Date(),
+        paymentCollectedAt: systemNow(),
         paymentCollectedById: actor.id,
         paymentCollectedByName: actor.name ?? actor.email ?? null,
         paymentMethod:
@@ -782,7 +784,7 @@ export class BookingService {
         ? PayerType.GUIDE
         : PayerType.STAFF;
     const method = dto.method ?? booking.paymentMethod ?? PaymentMethod.CASH;
-    const now = new Date();
+    const now = systemNow();
 
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.booking.update({
@@ -834,6 +836,47 @@ export class BookingService {
     // this retries if that send failed (or the mailbox was not configured yet).
     void this.mail.sendBookingConfirmation(id);
     return updated;
+  }
+
+  /** Confirm a late/waiting-list booking by email before it is placed on a bus. */
+  async sendLateAcceptedMail(id: string, actor: AuthenticatedUser) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        bookingRef: true,
+        lateBooking: true,
+        status: true,
+        mail: true,
+      },
+    });
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+    if (!booking.lateBooking) {
+      throw new BadRequestException('Only late bookings can be accepted by mail');
+    }
+    if (booking.status === BookingStatus.CANCELED) {
+      throw new BadRequestException('Canceled bookings cannot be accepted');
+    }
+
+    const result = await this.mail.sendBookingConfirmation(id, 'lateAccepted');
+    await this.auditService.log({
+      entityType: 'Booking',
+      entityId: id,
+      action: 'LATE_ACCEPTED_MAIL',
+      afterData: {
+        bookingRef: booking.bookingRef,
+        to: booking.mail,
+        result,
+      },
+      changedBy: actor.id,
+    });
+    return {
+      bookingRef: booking.bookingRef,
+      recipient: booking.mail,
+      ...result,
+    };
   }
 
   /** Re-send the tourist confirmation template after SMTP was fixed or a send failed. */
@@ -914,6 +957,7 @@ export class BookingService {
     totalPax: number,
     startingDate?: string | Date,
   ) {
+    this.assertNotPastDeparture(startingDate);
     const tour = await this.prisma.tour.findUnique({
       where: { id: tourId },
       select: {
@@ -973,7 +1017,7 @@ export class BookingService {
       throw new BadRequestException('This tour type is not available');
     }
 
-    const now = Date.now();
+    const now = systemNowMs();
     const startsAt = tour.promotionStartsAt
       ? new Date(tour.promotionStartsAt).getTime()
       : null;
@@ -1055,7 +1099,7 @@ export class BookingService {
     const seal = await this.dispatchPolicy.getSealInfo(start);
     if (seal.sealed && !dto.lateBooking) {
       throw new BadRequestException(
-        `This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply after 05:00.`,
+        `This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply once it is accepted or a seat is confirmed.`,
       );
     }
     const range = this.dispatchPolicy.dayRange(start);
@@ -1082,7 +1126,7 @@ export class BookingService {
           mail: { equals: guestEmail, mode: 'insensitive' },
           parentBookingId: null,
           status: { not: BookingStatus.CANCELED },
-          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+          createdAt: { gte: new Date(systemNowMs() - 24 * 60 * 60 * 1000) },
         },
       });
       if (recentGuests >= 3) {
@@ -1132,7 +1176,7 @@ export class BookingService {
 
   private async issueGuestAccessToken(bookingId: string): Promise<string> {
     const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(systemNowMs() + 7 * 24 * 60 * 60 * 1000);
     await this.prisma.booking.update({
       where: { id: bookingId },
       data: { guestAccessToken: token, guestAccessTokenExpiresAt: expiresAt },
@@ -1159,7 +1203,7 @@ export class BookingService {
     if (!booking) throw new NotFoundException('Booking not found');
     if (
       booking.guestAccessTokenExpiresAt &&
-      booking.guestAccessTokenExpiresAt.getTime() < Date.now()
+      booking.guestAccessTokenExpiresAt.getTime() < systemNowMs()
     ) {
       throw new ForbiddenException('This booking link has expired. Please contact support.');
     }
@@ -1177,11 +1221,12 @@ export class BookingService {
       canRetryPayment:
         unpaid &&
         !!autoCancelAt &&
-        Date.now() <= autoCancelAt.getTime(),
+        systemNowMs() <= autoCancelAt.getTime(),
     };
   }
 
   async create(dto: CreateBookingDto, actor?: AuthenticatedUser) {
+    this.assertNotPastDeparture(dto.startingDate);
     this.assertBookingContactFields(dto);
     await this.assertTourTypeOffered(dto.tourId, dto.tourType);
     await this.assertTotalPaxAllowed(dto.tourId, dto.tourType, dto.totalPax);
@@ -1273,7 +1318,7 @@ export class BookingService {
           method: booking.paymentMethod ?? PaymentMethod.CASH,
           payerType: PayerType.CUSTOMER,
           status: PaymentRecordStatus.PAID,
-          paidAt: new Date(),
+          paidAt: systemNow(),
           createdById: actor?.id ?? null,
           note: 'Manual booking received at creation',
         },
@@ -1316,6 +1361,19 @@ export class BookingService {
    * Email and pax detail are required for every booking created through the
    * API. Parsed-email bookings go through `upsert()` and are not affected.
    */
+  private assertNotPastDeparture(value?: string | Date): void {
+    if (value == null || value === '') return;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+      throw new BadRequestException('Invalid start date');
+    }
+    if (this.dispatchPolicy.dayKey(date) < this.dispatchPolicy.dayKey(systemNow())) {
+      throw new BadRequestException(
+        'Past departure dates cannot be booked. Please choose today or a future date.',
+      );
+    }
+  }
+
   /**
    * A tour type is offered only when at least one of its adult/child/infant
    * prices is greater than zero. All three at zero means the operator does not
@@ -1465,7 +1523,7 @@ export class BookingService {
     const userIds = [
       ...new Set(
         buses
-          .flatMap((bus) => [bus.driverId, bus.guideId])
+          .map((bus) => bus.guideId)
           .filter((value): value is string => Boolean(value)),
       ),
     ];
@@ -1476,9 +1534,6 @@ export class BookingService {
       });
       const roleById = new Map(users.map((user) => [user.id, user.role]));
       for (const bus of buses) {
-        if (bus.driverId && roleById.get(bus.driverId) !== RoleType.DRIVER) {
-          throw new BadRequestException('The selected driver is not a driver');
-        }
         if (bus.guideId && roleById.get(bus.guideId) !== RoleType.TOUR_GUIDE) {
           throw new BadRequestException(
             'The selected guide is not a tour guide',
@@ -1493,26 +1548,18 @@ export class BookingService {
     endDate.setDate(endDate.getDate() + Math.max(0, durationDays - 1));
 
     const selectedGuides = new Set<string>();
-    const selectedDrivers = new Set<string>();
     for (const bus of buses) {
       const guideId = bus.guideId ?? null;
-      const driverId = bus.driverId ?? null;
       if (guideId && selectedGuides.has(guideId)) {
         throw new BadRequestException(
           'The same guide cannot take two buses on the same tour date',
         );
       }
-      if (driverId && selectedDrivers.has(driverId)) {
-        throw new BadRequestException(
-          'The same driver cannot take two buses on the same tour date',
-        );
-      }
       if (guideId) selectedGuides.add(guideId);
-      if (driverId) selectedDrivers.add(driverId);
       await assertCrewAvailableForDates(
         this.prisma,
         guideId,
-        driverId,
+        null,
         startDate,
         endDate,
         detachAssignmentId ?? undefined,
@@ -1565,13 +1612,10 @@ export class BookingService {
             tourName,
             durationDays,
             totalPax: busPax,
-            driverId: bus.driverId ?? null,
             guideId:
               executionMode === AssignmentExecutionMode.COMPANY_DRIVER_ONLY
                 ? null
                 : (bus.guideId ?? null),
-            vehicleId: bus.vehicleId ?? null,
-            providerId: bus.providerId ?? null,
             createdWho: actorName,
             tripNotes:
               bus.note?.trim() || `Private group bus for ${parent.bookingRef}`,
@@ -1628,6 +1672,9 @@ export class BookingService {
 
   async update(id: string, dto: UpdateBookingDto, actor?: AuthenticatedUser) {
     const before = await this.findOne(id);
+    if (dto.startingDate != null) {
+      this.assertNotPastDeparture(dto.startingDate);
+    }
     await this.assertTotalPaxAllowed(
       dto.tourId ?? before.tourId,
       dto.tourType ?? before.tourType,
@@ -1768,7 +1815,7 @@ export class BookingService {
     // Unknown departure date → the window cannot be evaluated → allow.
     if (!deadline) return;
     // Still inside the window → nothing to override.
-    if (Date.now() <= deadline.getTime()) return;
+    if (systemNowMs() <= deadline.getTime()) return;
 
     // The window is closed.
     if (!override) {

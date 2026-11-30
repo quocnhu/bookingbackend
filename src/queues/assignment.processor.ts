@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job } from 'bullmq';
 import {
@@ -99,14 +100,11 @@ export class AssignmentProcessor extends WorkerHost {
     }
 
     // AUTO and MANUAL share the same booking → bus + crew logic.
-    // The toggle does NOT gate assignment here — it only gates the 21:00
-    // next-day auto-dispatch cron (see auto-dispatch.cron.ts). Every booking with a
-    // start date finds/shares a bus or inits a new one, then auto-fills crew.
-    // EXTENSION POINT (auto/manual): add per-booking overrides here as needed,
-    // e.g. per-tour mode (SystemSetting key `assignMode:<tourId>`), auto-assign
-    // time windows (only auto-run 12:00–21:00), VIP-channel auto-pass, or
-    // admin-approval before a new bus is created. Return
-    // `{ skipped: true, reason: '<REASON>' }` to leave the booking PENDING.
+    // The toggle does NOT gate bus creation here — it only gates the 21:00
+    // next-day auto-dispatch cron (see auto-dispatch.cron.ts). Automatic crew
+    // assignment is window-gated inside AutoCrewService, so a bus created
+    // before 12:00 the day before departure stays crewless until an explicit
+    // admin Prepare/assignment action or the 20:00/21:00 cron fills it.
 
     const executionMode =
       booking.tour?.requiresGuide === false

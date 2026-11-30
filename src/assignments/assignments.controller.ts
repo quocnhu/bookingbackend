@@ -90,12 +90,12 @@ export class AssignmentsController {
   @Permissions('assignment.update')
   dispatchAllBoard(
     @Body('date') date?: string,
-    @Body('override') override?: boolean,
+    @Body('providerIds') providerIds?: Record<string, string>,
     @CurrentUser() actor?: AuthenticatedUser,
   ) {
     if (!date) {
       return this.assignmentsService.dispatchAllBoard(undefined, {
-        override,
+        providerIds,
         actor,
       });
     }
@@ -104,7 +104,7 @@ export class AssignmentsController {
       throw new BadRequestException('Invalid dispatch date');
     }
     return this.assignmentsService.dispatchAllBoard(parsed, {
-      override,
+      providerIds,
       actor,
     });
   }

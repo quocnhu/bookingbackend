@@ -23,8 +23,6 @@ export interface DispatchReadinessData {
   dateKey: string;
   dateLabel: string;
   rows: DispatchReadinessRow[];
-  actionLabel?: string | null;
-  actionUrl?: string | null;
   company?: DispatchReadinessCompany | null;
 }
 
@@ -43,10 +41,12 @@ export function renderDispatchReadiness(
   const issueCount = rows.filter((row) => row.issues.length > 0).length;
   const companyName = data.company?.name?.trim() || 'Hana Tourist';
   const subject = `[DISPATCH-${dateKey}] Tomorrow (${dateLabel}) — ${issueCount} bus(es) need attention`;
+  const loginNote = 'Please login the system to check in detail.';
 
   const textLines = [
     `Tomorrow's dispatch readiness — ${dateLabel}`,
     `${issueCount} of ${rows.length} bus(es) still have empty places. Please check them before the dispatch cutoff.`,
+    loginNote,
     '',
   ];
   rows.forEach((row, index) => {
@@ -62,9 +62,6 @@ export function renderDispatchReadiness(
     );
     textLines.push('');
   });
-  if (data.actionLabel && data.actionUrl) {
-    textLines.push(`${data.actionLabel}: ${data.actionUrl}`);
-  }
   textLines.push('', `— ${companyName}`);
   const text = textLines.join('\n');
 
@@ -128,11 +125,7 @@ export function renderDispatchReadiness(
         </thead>
         <tbody>${rowHtml}</tbody>
       </table>
-      ${
-        data.actionLabel && data.actionUrl
-          ? `<p style="margin:18px 0 0"><a href="${escapeHtml(data.actionUrl)}" style="display:inline-block;background:#1677ff;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-size:13px">${escapeHtml(data.actionLabel)}</a></p>`
-          : ''
-      }
+      <p style="margin:18px 0 0;font-size:13px;color:#475569;font-style:italic">${escapeHtml(loginNote)}</p>
       <p style="margin:18px 0 0;font-size:11px;color:#64748b">Automated 20:00 check. Missing values are shown in red; buses with no issues are marked Ready. You cannot confirm from this email — sign in and use the dispatch board.</p>
       <p style="margin:12px 0 0;font-size:12px;color:#64748b">${escapeHtml(companyName)}${data.company?.phone ? ` · ${escapeHtml(data.company.phone)}` : ''}${data.company?.email ? ` · ${escapeHtml(data.company.email)}` : ''}</p>
     </div>

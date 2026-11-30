@@ -1,5 +1,5 @@
 import { TransportRequestsService } from './transport-requests.service';
-import { AssignTransportRequestDto, CancelTransportRequestDto, DeclineTransportRequestDto, OverrideTransportRequestDto, QueryTransportRequestDto, SendTransportRequestDto, UpdateProviderAssignmentModeDto, UpdateTransportRequestSettingsDto } from './dto/transport-request.dto';
+import { AssignTransportRequestDto, CancelTransportRequestDto, DeclineTransportRequestDto, QueryTransportRequestDto, SendTransportRequestDto, UpdateProviderAssignmentModeDto } from './dto/transport-request.dto';
 import type { AuthenticatedUser } from "../common/interfaces/authenticated-user.interface";
 export declare class TransportRequestsController {
     private readonly service;
@@ -44,10 +44,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;
@@ -61,20 +61,6 @@ export declare class TransportRequestsController {
         providerDeclineReason: string | null;
         providerAssignmentMode: import("@prisma/client").$Enums.ProviderAssignmentMode | null;
     }[]>;
-    getSettings(): Promise<{
-        enabled: boolean;
-        sendDaysBefore: number;
-        sendTime: string;
-        deadlineTime: string;
-        minLeadHours: number;
-    }>;
-    updateSettings(dto: UpdateTransportRequestSettingsDto, actor: AuthenticatedUser): Promise<{
-        enabled: boolean;
-        sendDaysBefore: number;
-        sendTime: string;
-        deadlineTime: string;
-        minLeadHours: number;
-    }>;
     getProviderSettings(actor: AuthenticatedUser, providerId?: string): Promise<{
         name: string;
         id: string;
@@ -142,9 +128,7 @@ export declare class TransportRequestsController {
         crewAssigned: number;
         guideRequestsSent: number;
         companyGuidesAutoConfirmed: number;
-        providersReserved: number;
         providerRequestsSent: number;
-        autoAssigned: number;
         providerUnavailable: number;
         freelanceAwaiting: number;
         missing: {
@@ -154,63 +138,7 @@ export declare class TransportRequestsController {
             issues: string[];
         }[];
     }>;
-    send(id: string, dto: SendTransportRequestDto, actor: AuthenticatedUser): Promise<{
-        id: string;
-        code: string | null;
-        tourName: string | null;
-        tourCode: string | null;
-        tourType: import("@prisma/client").$Enums.TourType | null;
-        durationDays: number | null;
-        totalPax: number;
-        startDate: Date;
-        endDate: Date;
-        status: import("@prisma/client").$Enums.AssignmentStatus;
-        executionMode: import("@prisma/client").$Enums.AssignmentExecutionMode;
-        groupRef: string | null;
-        provider: {
-            name: string;
-            id: string;
-            isCompany: boolean;
-            assignmentMode: import("@prisma/client").$Enums.ProviderAssignmentMode;
-        } | null;
-        driver: {
-            name: string | null;
-            id: string;
-            email: string;
-            providerId: string | null;
-        } | null;
-        vehicle: {
-            id: string;
-            plateNumber: string;
-            capacity: number | null;
-            brand: string | null;
-        } | null;
-        guide: {
-            guideProfile: {
-                type: import("@prisma/client").$Enums.GuideType;
-            } | null;
-            name: string | null;
-            id: string;
-            email: string;
-        } | null;
-        pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
-        }[];
-        providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
-        providerRequestedAt: Date | null;
-        providerViewedAt: Date | null;
-        providerRespondedAt: Date | null;
-        providerDeadline: Date | null;
-        providerWarningAt: Date | null;
-        lateBookings: number;
-        providerRequestNote: string | null;
-        providerResponseNote: string | null;
-        providerDeclineReason: string | null;
-        providerAssignmentMode: import("@prisma/client").$Enums.ProviderAssignmentMode | null;
-    }>;
+    send(id: string, dto: SendTransportRequestDto, actor: AuthenticatedUser): Promise<void>;
     cancel(id: string, dto: CancelTransportRequestDto, actor: AuthenticatedUser): Promise<{
         id: string;
         code: string | null;
@@ -251,67 +179,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
-        }[];
-        providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
-        providerRequestedAt: Date | null;
-        providerViewedAt: Date | null;
-        providerRespondedAt: Date | null;
-        providerDeadline: Date | null;
-        providerWarningAt: Date | null;
-        lateBookings: number;
-        providerRequestNote: string | null;
-        providerResponseNote: string | null;
-        providerDeclineReason: string | null;
-        providerAssignmentMode: import("@prisma/client").$Enums.ProviderAssignmentMode | null;
-    }>;
-    override(id: string, dto: OverrideTransportRequestDto, actor: AuthenticatedUser): Promise<{
-        id: string;
-        code: string | null;
-        tourName: string | null;
-        tourCode: string | null;
-        tourType: import("@prisma/client").$Enums.TourType | null;
-        durationDays: number | null;
-        totalPax: number;
-        startDate: Date;
-        endDate: Date;
-        status: import("@prisma/client").$Enums.AssignmentStatus;
-        executionMode: import("@prisma/client").$Enums.AssignmentExecutionMode;
-        groupRef: string | null;
-        provider: {
-            name: string;
-            id: string;
-            isCompany: boolean;
-            assignmentMode: import("@prisma/client").$Enums.ProviderAssignmentMode;
-        } | null;
-        driver: {
-            name: string | null;
-            id: string;
-            email: string;
-            providerId: string | null;
-        } | null;
-        vehicle: {
-            id: string;
-            plateNumber: string;
-            capacity: number | null;
-            brand: string | null;
-        } | null;
-        guide: {
-            guideProfile: {
-                type: import("@prisma/client").$Enums.GuideType;
-            } | null;
-            name: string | null;
-            id: string;
-            email: string;
-        } | null;
-        pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;
@@ -365,10 +236,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;
@@ -422,10 +293,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;
@@ -479,10 +350,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;
@@ -536,10 +407,10 @@ export declare class TransportRequestsController {
             email: string;
         } | null;
         pickups: import("@prisma/client/runtime/library").JsonArray | {
-            bookingRef: any;
-            customerName: any;
-            pickup: any;
-            totalPax: any;
+            bookingRef: string | null | undefined;
+            customerName: string | null | undefined;
+            pickup: string | null | undefined;
+            totalPax: number;
         }[];
         providerRequestStatus: import("@prisma/client").$Enums.TransportRequestStatus;
         providerRequestedAt: Date | null;

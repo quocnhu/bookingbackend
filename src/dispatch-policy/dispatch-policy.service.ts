@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AssignmentOrigin } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 
 export const AUTO_DISPATCH_ENABLED_KEY = 'autoDispatchEnabled';
 export const AUTO_DISPATCH_CRON_KEY = 'autoDispatchCron';
@@ -43,8 +44,9 @@ export interface DispatchWindow {
  * Dispatch opens at 12:00 and closes at the configured cutoff (21:00 by
  * default) on the day BEFORE departure. Once the cutoff passes the departure
  * date is sealed in BOTH Manual and Auto mode: no new bus, passenger change or
- * date change is allowed (only waiting-list placement after 05:00). A bus that
- * is dispatched is sealed immediately, independently of the date.
+ * date change is allowed (only placing a waiting-list booking onto a real bus
+ * with free seats). A bus that is dispatched is sealed immediately,
+ * independently of the date.
  */
 @Injectable()
 export class DispatchPolicyService {
@@ -101,7 +103,7 @@ export class DispatchPolicyService {
       mode.cutoffTime,
       mode.openTime,
     );
-    const now = Date.now();
+    const now = systemNowMs();
     const sealed = now >= window.closesAt.getTime();
     const urgent = !sealed && now >= window.closesAt.getTime() - 60 * 60 * 1000;
 
@@ -142,7 +144,7 @@ export class DispatchPolicyService {
     }
     const [cutoffHours, cutoffMinutes] = this.parseHhmm(requested);
     const [openHours, openMinutes] = this.hcmClockParts(opensAt);
-    const now = Date.now();
+    const now = systemNowMs();
     return {
       open: now >= opensAt.getTime() && now <= closesAt.getTime(),
       opensAt,
@@ -203,16 +205,11 @@ export class DispatchPolicyService {
   }
 
   todayHcm(): { start: Date; end: Date } {
-    return this.dayRange(new Date());
+    return this.dayRange(systemNow());
   }
 
   addDays(date: Date, days: number): Date {
     return new Date(date.getTime() + days * DAY_MS);
-  }
-
-  /** Late bookings can be placed on a real bus from 05:00 on the departure day. */
-  latePlacementOpenAt(startDate: Date | string): Date {
-    return new Date(this.dayRange(startDate).start.getTime() + 5 * 60 * 60 * 1000);
   }
 
   cronToCutoff(cron: string): string {

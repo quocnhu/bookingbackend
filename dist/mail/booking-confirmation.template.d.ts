@@ -24,6 +24,7 @@ export interface BookingConfirmationData {
     notes?: string | null;
     tourName?: string | null;
     durationDays?: number | null;
+    lateAccepted?: boolean;
 }
 export interface RenderedMail {
     subject: string;

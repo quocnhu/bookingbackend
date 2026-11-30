@@ -8,6 +8,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import {
   BookingProvider,
   BookingStatus,
@@ -125,7 +126,7 @@ export class PaymentService {
   }
 
   private async expireStalePayPalPayments() {
-    const cutoff = new Date(Date.now() - this.pendingTtlMinutes() * 60 * 1000);
+    const cutoff = new Date(systemNowMs() - this.pendingTtlMinutes() * 60 * 1000);
     const stale = await this.prisma.bookingPayment.findMany({
       where: {
         provider: 'PAYPAL',
@@ -232,7 +233,7 @@ export class PaymentService {
 
   private async accessToken(): Promise<string> {
     this.assertConfigured();
-    const now = Date.now();
+    const now = systemNowMs();
     if (this.tokenCache && this.tokenCache.expiresAt > now + 60_000) {
       return this.tokenCache.value;
     }
@@ -358,7 +359,7 @@ export class PaymentService {
       !!normalizedGuestToken &&
       booking.guestAccessToken === normalizedGuestToken &&
       (!booking.guestAccessTokenExpiresAt ||
-        booking.guestAccessTokenExpiresAt.getTime() >= Date.now());
+        booking.guestAccessTokenExpiresAt.getTime() >= systemNowMs());
     if (!isStaff && !isOwner && !isGuest) {
       throw new UnauthorizedException('This booking does not belong to you');
     }
@@ -423,7 +424,7 @@ export class PaymentService {
       ? this.dispatchPolicy.cutoffFor(booking.startingDate, mode.cutoffTime)
       : null;
     const paymentDeadline = unpaidCancelAt(booking.createdAt, cutoffAt);
-    if (Date.now() > paymentDeadline.getTime()) {
+    if (systemNowMs() > paymentDeadline.getTime()) {
       throw new BadRequestException(
         'The payment window for this booking has closed. Please book again.',
       );
@@ -433,7 +434,7 @@ export class PaymentService {
       (p) =>
         p.status === PaymentRecordStatus.PENDING &&
         p.providerOrderId &&
-        Date.now() - new Date(p.createdAt).getTime() < 3 * 60 * 60 * 1000,
+        systemNowMs() - new Date(p.createdAt).getTime() < 3 * 60 * 60 * 1000,
     );
     if (reusable?.providerOrderId) {
       return {
@@ -453,7 +454,7 @@ export class PaymentService {
     if (converted.value < 0.01) {
       throw new BadRequestException('PayPal amount is too small');
     }
-    const bucket = Math.floor(Date.now() / (15 * 60 * 1000));
+    const bucket = Math.floor(systemNowMs() / (15 * 60 * 1000));
     const idempotencyKey = `booking-${booking.id}-${converted.value}-${bucket}`;
     const order = await this.request<{
       id: string;
@@ -588,7 +589,7 @@ export class PaymentService {
       if (duplicate && duplicate.id !== payment.id) return duplicate;
     }
 
-    const now = new Date();
+    const now = systemNow();
     const [updated] = await this.prisma.$transaction([
       this.prisma.bookingPayment.update({
         where: { id: payment.id },
@@ -810,7 +811,7 @@ export class PaymentService {
 
       if (order?.status === 'APPROVED') {
         // PayPal approvals expire after ~3 hours; keep a small safety margin.
-        const age = Date.now() - new Date(payment.createdAt).getTime();
+        const age = systemNowMs() - new Date(payment.createdAt).getTime();
         if (age < 3.25 * 60 * 60 * 1000) pendingApproval = true;
       }
     }
@@ -878,7 +879,7 @@ export class PaymentService {
     if (commission != null && commission < 0) {
       throw new BadRequestException('Commission cannot be negative');
     }
-    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    const paidAt = dto.paidAt ? new Date(dto.paidAt) : systemNow();
     if (Number.isNaN(paidAt.getTime())) {
       throw new BadRequestException('Invalid remittance date');
     }

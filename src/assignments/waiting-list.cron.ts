@@ -14,9 +14,10 @@ import { DispatchPolicyService } from '@/dispatch-policy/dispatch-policy.service
 const HCM_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 /**
- * At 05:00 on the departure day, tell Admin/Office how many late bookings are
- * still waiting. The customer response (confirmation mail) is released only
- * after an operator places the booking on a real bus.
+ * At 05:00 on the departure day, give Admin/Office a final reminder about late
+ * bookings still waiting. Placement is already open after the 21:00 seal; the
+ * customer response is released when an operator sends the acceptance mail or
+ * places the booking on a real bus.
  */
 @Injectable()
 export class WaitingListCron {

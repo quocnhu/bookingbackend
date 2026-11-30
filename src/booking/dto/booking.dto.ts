@@ -436,19 +436,7 @@ export class PrivateGroupBusDto {
 
   @IsOptional()
   @IsString()
-  driverId?: string;
-
-  @IsOptional()
-  @IsString()
   guideId?: string;
-
-  @IsOptional()
-  @IsString()
-  vehicleId?: string;
-
-  @IsOptional()
-  @IsString()
-  providerId?: string;
 
   @IsOptional()
   @IsString()

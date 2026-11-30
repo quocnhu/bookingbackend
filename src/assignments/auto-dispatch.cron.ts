@@ -4,6 +4,7 @@ import {
   Logger,
   OnModuleInit,
 } from '@nestjs/common';
+import { systemNow, systemNowMs } from '@/common/utils/system-clock.util';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob, CronTime } from 'cron';
 import { AssignmentOrigin } from '@prisma/client';
@@ -116,7 +117,7 @@ export class AutoDispatchCron implements OnModuleInit {
       if (input.enabled && !wasAuto.autoMode) {
         updates.push({
           key: AUTO_MODE_ACTIVATED_AT_KEY,
-          value: new Date().toISOString(),
+          value: systemNow().toISOString(),
         });
       }
     }
@@ -250,7 +251,10 @@ export class AutoDispatchCron implements OnModuleInit {
 
     this.logger.log('Auto-dispatch started: auto crew + tomorrow dispatch');
     try {
-      const crewResult = await this.autoCrewService.assignMissingCrew(1);
+      const crewResult = await this.autoCrewService.assignMissingCrew({
+        horizonDays: 1,
+        ignoreWindow: true,
+      });
       this.logger.log(
         `Auto crew: scanned=${crewResult.scanned}, guide+${crewResult.guideAssigned}, driver+${crewResult.driverAssigned}`,
       );
@@ -273,7 +277,7 @@ export class AutoDispatchCron implements OnModuleInit {
     try {
       const dispatch = await this.assignmentsService.dispatchAllBoard(
         tomorrow,
-        { ignoreWindow: true },
+        { ignoreWindow: true, autoPickProvider: true },
       );
       this.logger.log(
         `Auto dispatch (${this.dispatchPolicy.dayKey(tomorrow)}): dispatched=${dispatch.dispatched}, skipped=${dispatch.skipped}, skippedOnLeave=${dispatch.skippedOnLeave}, skippedUnpaid=${dispatch.skippedUnpaid}, skippedUnconfirmed=${dispatch.skippedUnconfirmed}, skippedProvider=${dispatch.skippedProvider}`,

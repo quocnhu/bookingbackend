@@ -55,7 +55,6 @@ export declare class DispatchPolicyService {
         end: Date;
     };
     addDays(date: Date, days: number): Date;
-    latePlacementOpenAt(startDate: Date | string): Date;
     cronToCutoff(cron: string): string;
     private parseHhmm;
     private hcmParts;

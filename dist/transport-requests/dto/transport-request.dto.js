@@ -9,11 +9,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.QueryTransportRequestDto = exports.UpdateProviderAssignmentModeDto = exports.UpdateTransportRequestSettingsDto = exports.DeclineTransportRequestDto = exports.AssignTransportRequestDto = exports.OverrideTransportRequestDto = exports.CancelTransportRequestDto = exports.SendTransportRequestDto = void 0;
-const class_transformer_1 = require("class-transformer");
+exports.QueryTransportRequestDto = exports.UpdateProviderAssignmentModeDto = exports.DeclineTransportRequestDto = exports.AssignTransportRequestDto = exports.CancelTransportRequestDto = exports.SendTransportRequestDto = void 0;
 const class_validator_1 = require("class-validator");
 const client_1 = require("@prisma/client");
-const HHMM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 class SendTransportRequestDto {
     providerId;
     note;
@@ -44,31 +42,6 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CancelTransportRequestDto.prototype, "note", void 0);
-class OverrideTransportRequestDto {
-    providerId;
-    driverId;
-    vehicleId;
-    note;
-}
-exports.OverrideTransportRequestDto = OverrideTransportRequestDto;
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], OverrideTransportRequestDto.prototype, "providerId", void 0);
-__decorate([
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], OverrideTransportRequestDto.prototype, "driverId", void 0);
-__decorate([
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], OverrideTransportRequestDto.prototype, "vehicleId", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    __metadata("design:type", String)
-], OverrideTransportRequestDto.prototype, "note", void 0);
 class AssignTransportRequestDto {
     driverId;
     vehicleId;
@@ -96,47 +69,6 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], DeclineTransportRequestDto.prototype, "reason", void 0);
-class UpdateTransportRequestSettingsDto {
-    enabled;
-    sendDaysBefore;
-    sendTime;
-    deadlineTime;
-    minLeadHours;
-}
-exports.UpdateTransportRequestSettingsDto = UpdateTransportRequestSettingsDto;
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsBoolean)(),
-    __metadata("design:type", Boolean)
-], UpdateTransportRequestSettingsDto.prototype, "enabled", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsInt)(),
-    (0, class_validator_1.Min)(0),
-    (0, class_validator_1.Max)(30),
-    (0, class_transformer_1.Type)(() => Number),
-    __metadata("design:type", Number)
-], UpdateTransportRequestSettingsDto.prototype, "sendDaysBefore", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    (0, class_validator_1.Matches)(HHMM_PATTERN, { message: 'sendTime must be HH:mm' }),
-    __metadata("design:type", String)
-], UpdateTransportRequestSettingsDto.prototype, "sendTime", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsString)(),
-    (0, class_validator_1.Matches)(HHMM_PATTERN, { message: 'deadlineTime must be HH:mm' }),
-    __metadata("design:type", String)
-], UpdateTransportRequestSettingsDto.prototype, "deadlineTime", void 0);
-__decorate([
-    (0, class_validator_1.IsOptional)(),
-    (0, class_validator_1.IsInt)(),
-    (0, class_validator_1.Min)(0),
-    (0, class_validator_1.Max)(72),
-    (0, class_transformer_1.Type)(() => Number),
-    __metadata("design:type", Number)
-], UpdateTransportRequestSettingsDto.prototype, "minLeadHours", void 0);
 class UpdateProviderAssignmentModeDto {
     providerId;
     assignmentMode;

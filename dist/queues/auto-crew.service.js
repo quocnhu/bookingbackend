@@ -16,18 +16,21 @@ const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
 const audit_service_1 = require("../audit/audit.service");
 const guide_confirmation_service_1 = require("../guide-confirmation/guide-confirmation.service");
+const dispatch_policy_service_1 = require("../dispatch-policy/dispatch-policy.service");
 const crew_availability_util_1 = require("../common/utils/crew-availability.util");
 let AutoCrewService = AutoCrewService_1 = class AutoCrewService {
     prisma;
     audit;
     guideConfirmation;
+    dispatchPolicy;
     logger = new common_1.Logger(AutoCrewService_1.name);
-    constructor(prisma, audit, guideConfirmation) {
+    constructor(prisma, audit, guideConfirmation, dispatchPolicy) {
         this.prisma = prisma;
         this.audit = audit;
         this.guideConfirmation = guideConfirmation;
+        this.dispatchPolicy = dispatchPolicy;
     }
-    async assignCrewForBus(assignmentId) {
+    async assignCrewForBus(assignmentId, options = {}) {
         const assignment = await this.prisma.assignment.findUnique({
             where: { id: assignmentId },
             select: {
@@ -44,6 +47,17 @@ let AutoCrewService = AutoCrewService_1 = class AutoCrewService {
         });
         if (!assignment)
             return { assigned: false };
+        if (!options.ignoreWindow) {
+            const window = await this.dispatchPolicy.windowFor(assignment.startDate);
+            if (!window.open) {
+                return {
+                    assigned: false,
+                    skipped: 'OUTSIDE_DISPATCH_WINDOW',
+                    windowOpensAt: window.opensAt.toISOString(),
+                    windowClosesAt: window.closesAt.toISOString(),
+                };
+            }
+        }
         if (assignment.executionMode === client_1.AssignmentExecutionMode.OUTSOURCED_PARTNER)
             return { assigned: false };
         const needsGuide = assignment.executionMode !== client_1.AssignmentExecutionMode.COMPANY_DRIVER_ONLY;
@@ -87,14 +101,13 @@ let AutoCrewService = AutoCrewService_1 = class AutoCrewService {
                 changedBy: null,
             });
         }
-        return { assigned: updates.guideId || updates.driverId, updates };
+        return { assigned: !!updates.guideId || !!updates.driverId, updates };
     }
-    async assignMissingCrew(horizonDays = 7) {
-        const startOfToday = new Date();
-        startOfToday.setHours(0, 0, 0, 0);
-        const end = new Date(startOfToday);
-        end.setDate(end.getDate() + horizonDays);
-        end.setHours(23, 59, 59, 999);
+    async assignMissingCrew(input = {}) {
+        const horizonDays = typeof input === 'number' ? input : (input.horizonDays ?? 7);
+        const ignoreWindow = typeof input === 'object' && !!input.ignoreWindow;
+        const startOfToday = this.dispatchPolicy.todayHcm().start;
+        const end = new Date(startOfToday.getTime() + (horizonDays + 1) * 24 * 60 * 60 * 1000 - 1);
         const assignments = await this.prisma.assignment.findMany({
             where: {
                 status: {
@@ -119,7 +132,7 @@ let AutoCrewService = AutoCrewService_1 = class AutoCrewService {
         let guideAssigned = 0;
         let driverAssigned = 0;
         for (const a of assignments) {
-            const result = await this.assignCrewForBus(a.id);
+            const result = await this.assignCrewForBus(a.id, { ignoreWindow });
             if (result.updates?.guideId)
                 guideAssigned++;
             if (result.updates?.driverId)
@@ -191,6 +204,7 @@ exports.AutoCrewService = AutoCrewService = AutoCrewService_1 = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService,
         audit_service_1.AuditService,
-        guide_confirmation_service_1.GuideConfirmationService])
+        guide_confirmation_service_1.GuideConfirmationService,
+        dispatch_policy_service_1.DispatchPolicyService])
 ], AutoCrewService);
 //# sourceMappingURL=auto-crew.service.js.map

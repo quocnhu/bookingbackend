@@ -26,12 +26,6 @@ let TransportRequestsController = class TransportRequestsController {
     list(query, actor) {
         return this.service.list(query, actor);
     }
-    getSettings() {
-        return this.service.getSettings();
-    }
-    updateSettings(dto, actor) {
-        return this.service.updateSettings(dto, actor);
-    }
     getProviderSettings(actor, providerId) {
         return this.service.getProviderSettings(actor, providerId);
     }
@@ -52,9 +46,6 @@ let TransportRequestsController = class TransportRequestsController {
     }
     cancel(id, dto, actor) {
         return this.service.cancel(id, dto, actor);
-    }
-    override(id, dto, actor) {
-        return this.service.override(id, dto, actor);
     }
     markViewed(id, actor) {
         return this.service.markViewed(id, actor);
@@ -79,22 +70,6 @@ __decorate([
     __metadata("design:paramtypes", [transport_request_dto_1.QueryTransportRequestDto, Object]),
     __metadata("design:returntype", void 0)
 ], TransportRequestsController.prototype, "list", null);
-__decorate([
-    (0, common_1.Get)('settings'),
-    (0, permissions_decorator_1.Permissions)('assignment.read'),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
-    __metadata("design:returntype", void 0)
-], TransportRequestsController.prototype, "getSettings", null);
-__decorate([
-    (0, common_1.Put)('settings'),
-    (0, permissions_decorator_1.Permissions)('assignment.update'),
-    __param(0, (0, common_1.Body)()),
-    __param(1, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [transport_request_dto_1.UpdateTransportRequestSettingsDto, Object]),
-    __metadata("design:returntype", void 0)
-], TransportRequestsController.prototype, "updateSettings", null);
 __decorate([
     (0, common_1.Get)('provider-settings'),
     (0, permissions_decorator_1.Permissions)('assignment.read'),
@@ -160,16 +135,6 @@ __decorate([
     __metadata("design:paramtypes", [String, transport_request_dto_1.CancelTransportRequestDto, Object]),
     __metadata("design:returntype", void 0)
 ], TransportRequestsController.prototype, "cancel", null);
-__decorate([
-    (0, common_1.Post)(':id/override'),
-    (0, permissions_decorator_1.Permissions)('assignment.update'),
-    __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Body)()),
-    __param(2, (0, current_user_decorator_1.CurrentUser)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, transport_request_dto_1.OverrideTransportRequestDto, Object]),
-    __metadata("design:returntype", void 0)
-], TransportRequestsController.prototype, "override", null);
 __decorate([
     (0, common_1.Post)(':id/view'),
     (0, permissions_decorator_1.Permissions)('assignment.read'),

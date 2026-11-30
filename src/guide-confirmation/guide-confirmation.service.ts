@@ -20,9 +20,12 @@ import {
   MAIL_LOGIN_CONFIRM_NOTE,
   MAIL_LOGIN_DETAIL_NOTE,
 } from '@/mail/transport-alert.template';
+import type { TransportAlertDetail } from '@/mail/transport-alert.template';
+import { formatMailDateTime, formatMailPickup } from '@/mail/mail-format.util';
 import { NotificationService } from '@/notifications/notification.service';
 import { NotificationsGateway } from '@/notifications/notifications.gateway';
 import type { AuthenticatedUser } from '@/common/interfaces/authenticated-user.interface';
+import { systemNow } from '@/common/utils/system-clock.util';
 import {
   GuideConfirmationStatus,
   QueryGuideConfirmationDto,
@@ -79,8 +82,10 @@ export class GuideConfirmationService {
     }
     if (query.from || query.to) {
       where.startDate = {};
-      if (query.from) where.startDate.gte = new Date(`${query.from}T00:00:00+07:00`);
-      if (query.to) where.startDate.lte = new Date(`${query.to}T23:59:59.999+07:00`);
+      if (query.from)
+        where.startDate.gte = new Date(`${query.from}T00:00:00+07:00`);
+      if (query.to)
+        where.startDate.lte = new Date(`${query.to}T23:59:59.999+07:00`);
     }
     if (query.search?.trim()) {
       const q = query.search.trim();
@@ -167,6 +172,14 @@ export class GuideConfirmationService {
         },
         vehicle: { select: { plateNumber: true } },
         provider: { select: { name: true, isCompany: true } },
+        bookings: {
+          select: {
+            bookingRef: true,
+            customerName: true,
+            hotelName: true,
+            address: true,
+          },
+        },
       },
     });
     if (!assignment) return { requested: false, reason: 'NOT_FOUND' };
@@ -182,11 +195,14 @@ export class GuideConfirmationService {
     ) {
       return { requested: false, reason: 'FINISHED' };
     }
-    if (options?.reminder && (assignment.guideConfirmedAt || assignment.guideDeclinedAt)) {
+    if (
+      options?.reminder &&
+      (assignment.guideConfirmedAt || assignment.guideDeclinedAt)
+    ) {
       return { requested: false, reason: 'ALREADY_RESPONDED' };
     }
 
-    const requestedAt = new Date();
+    const requestedAt = systemNow();
     const companyGuide =
       assignment.guide.guideProfile?.type === GuideType.OFFICIAL;
     await this.prisma.assignment.update({
@@ -210,20 +226,29 @@ export class GuideConfirmationService {
       : options?.reminder
         ? 'Reminder: please confirm your tour assignment'
         : 'New tour assignment — please confirm';
-    const when = this.formatWhen(assignment.startDate);
-    const details = [
-      assignment.tourName ?? assignment.code ?? 'Tour',
-      when,
-      assignment.vehicle?.plateNumber
-        ? `Vehicle ${assignment.vehicle.plateNumber}`
-        : null,
-      assignment.provider?.name ? `Provider ${assignment.provider.name}` : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const tour = assignment.tourName ?? assignment.code ?? 'Tour';
+    const when = formatMailDateTime(assignment.startDate);
+    const pickup = formatMailPickup(assignment.pickupInfo, assignment.bookings);
+    const details: TransportAlertDetail[] = [
+      { label: 'Tour', value: tour, highlight: true },
+      { label: 'Departure', value: when },
+      { label: 'Guests', value: `${assignment.totalPax ?? 0} pax` },
+      ...(pickup ? [{ label: 'Pickup', value: pickup }] : []),
+      ...(assignment.vehicle?.plateNumber
+        ? [{ label: 'Vehicle', value: assignment.vehicle.plateNumber }]
+        : []),
+      ...(assignment.provider?.name
+        ? [{ label: 'Provider', value: assignment.provider.name }]
+        : []),
+    ];
     const body = companyGuide
-      ? `${details}. Your assignment is confirmed. Open My Trips for details.`
-      : `${details}. Open My Trips to confirm, or mark yourself unavailable so the operator can reassign.`;
+      ? `${tour} on ${when}. Your assignment is confirmed.`
+      : `${tour} on ${when}. Please confirm your assignment in the system, or mark yourself unavailable so the operator can reassign.`;
+    const mailMessage = companyGuide
+      ? 'Your tour assignment is confirmed. Review the trip details below.'
+      : options?.reminder
+        ? 'This is a reminder to confirm your tour assignment. Review the trip details below.'
+        : 'You have been assigned to this tour. Review the trip details below before confirming.';
 
     const notification = await this.notificationService.create(
       assignment.guide.id,
@@ -241,23 +266,19 @@ export class GuideConfirmationService {
     let emailed = false;
     const to = (assignment.guide.email ?? '').trim();
     if (EMAIL_RE.test(to)) {
-      const frontend = (
-        process.env.FRONTEND_URL ?? 'http://localhost:3000'
-      ).replace(/\/$/, '');
       const result = await this.mail.sendTransportAlert({
         to: [to],
         title,
-        message: `${body}\n\n${details}`,
+        message: mailMessage,
         note: companyGuide ? MAIL_LOGIN_DETAIL_NOTE : MAIL_LOGIN_CONFIRM_NOTE,
         reference: assignment.code ?? assignment.id,
-        actionLabel: 'Open my trips',
-        actionUrl: `${frontend}/tour-guide/my-trips`,
+        details,
       });
       emailed = result.sent > 0;
       if (emailed) {
         await this.prisma.assignment.update({
           where: { id: assignment.id },
-          data: { guideConfirmationEmailSentAt: new Date() },
+          data: { guideConfirmationEmailSentAt: systemNow() },
         });
       }
     } else {
@@ -310,7 +331,7 @@ export class GuideConfirmationService {
       return false;
     }
     if (assignment.guideConfirmedAt || assignment.guideDeclinedAt) return false;
-    const now = new Date();
+    const now = systemNow();
     await this.prisma.assignment.update({
       where: { id: assignment.id },
       data: {
@@ -336,7 +357,7 @@ export class GuideConfirmationService {
       throw new BadRequestException('This trip has no tour guide assigned');
     }
 
-    const confirmedAt = new Date();
+    const confirmedAt = systemNow();
     await this.prisma.assignment.update({
       where: { id: assignment.id },
       data: {
@@ -387,7 +408,7 @@ export class GuideConfirmationService {
       throw new BadRequestException('This trip has no tour guide assigned');
     }
 
-    const declinedAt = new Date();
+    const declinedAt = systemNow();
     const note = (reason ?? '').trim().slice(0, 1000) || null;
     await this.prisma.assignment.update({
       where: { id: assignment.id },
@@ -463,7 +484,10 @@ export class GuideConfirmationService {
     assignmentId: string,
   ) {
     const users = await this.prisma.user.findMany({
-      where: { role: { in: [RoleType.ADMIN, RoleType.OFFICE] }, isActive: true },
+      where: {
+        role: { in: [RoleType.ADMIN, RoleType.OFFICE] },
+        isActive: true,
+      },
       select: { id: true },
     });
     for (const user of users) {

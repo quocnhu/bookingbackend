@@ -4,11 +4,9 @@ import {
   AssignTransportRequestDto,
   CancelTransportRequestDto,
   DeclineTransportRequestDto,
-  OverrideTransportRequestDto,
   QueryTransportRequestDto,
   SendTransportRequestDto,
   UpdateProviderAssignmentModeDto,
-  UpdateTransportRequestSettingsDto,
 } from './dto/transport-request.dto';
 import { Permissions } from '@/common/decorators/permissions.decorator';
 import { CurrentUser } from '@/common/decorators/current-user.decorator';
@@ -25,21 +23,6 @@ export class TransportRequestsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.service.list(query, actor);
-  }
-
-  @Get('settings')
-  @Permissions('assignment.read')
-  getSettings() {
-    return this.service.getSettings();
-  }
-
-  @Put('settings')
-  @Permissions('assignment.update')
-  updateSettings(
-    @Body() dto: UpdateTransportRequestSettingsDto,
-    @CurrentUser() actor: AuthenticatedUser,
-  ) {
-    return this.service.updateSettings(dto, actor);
   }
 
   @Get('provider-settings')
@@ -105,16 +88,6 @@ export class TransportRequestsController {
     @CurrentUser() actor: AuthenticatedUser,
   ) {
     return this.service.cancel(id, dto, actor);
-  }
-
-  @Post(':id/override')
-  @Permissions('assignment.update')
-  override(
-    @Param('id') id: string,
-    @Body() dto: OverrideTransportRequestDto,
-    @CurrentUser() actor: AuthenticatedUser,
-  ) {
-    return this.service.override(id, dto, actor);
   }
 
   @Post(':id/view')

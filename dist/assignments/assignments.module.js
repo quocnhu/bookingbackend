@@ -20,6 +20,7 @@ const leaves_module_1 = require("../leaves/leaves.module");
 const accounting_module_1 = require("../accounting/accounting.module");
 const drive_module_1 = require("../drive/drive.module");
 const mail_module_1 = require("../mail/mail.module");
+const transport_requests_module_1 = require("../transport-requests/transport-requests.module");
 let AssignmentsModule = class AssignmentsModule {
 };
 exports.AssignmentsModule = AssignmentsModule;
@@ -31,6 +32,7 @@ exports.AssignmentsModule = AssignmentsModule = __decorate([
             accounting_module_1.AccountingModule,
             drive_module_1.DriveModule,
             mail_module_1.MailModule,
+            transport_requests_module_1.TransportRequestsModule,
         ],
         controllers: [assignments_controller_1.AssignmentsController],
         providers: [

@@ -7,12 +7,6 @@ export declare class SendTransportRequestDto {
 export declare class CancelTransportRequestDto {
     note?: string;
 }
-export declare class OverrideTransportRequestDto {
-    providerId?: string;
-    driverId: string;
-    vehicleId: string;
-    note?: string;
-}
 export declare class AssignTransportRequestDto {
     driverId: string;
     vehicleId: string;
@@ -20,13 +14,6 @@ export declare class AssignTransportRequestDto {
 }
 export declare class DeclineTransportRequestDto {
     reason: string;
-}
-export declare class UpdateTransportRequestSettingsDto {
-    enabled?: boolean;
-    sendDaysBefore?: number;
-    sendTime?: string;
-    deadlineTime?: string;
-    minLeadHours?: number;
 }
 export declare class UpdateProviderAssignmentModeDto {
     providerId?: string;

@@ -15,6 +15,7 @@ var AssignmentsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AssignmentsService = void 0;
 const common_1 = require("@nestjs/common");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const prisma_service_1 = require("../prisma/prisma.service");
 const audit_service_1 = require("../audit/audit.service");
 const client_1 = require("@prisma/client");
@@ -24,7 +25,10 @@ const notifications_gateway_1 = require("../notifications/notifications.gateway"
 const storage_1 = require("../storage");
 const drive_service_1 = require("../drive/drive.service");
 const mail_service_1 = require("../mail/mail.service");
+const transport_alert_template_1 = require("../mail/transport-alert.template");
+const mail_format_util_1 = require("../mail/mail-format.util");
 const guide_confirmation_service_1 = require("../guide-confirmation/guide-confirmation.service");
+const transport_requests_service_1 = require("../transport-requests/transport-requests.service");
 const dispatch_policy_service_1 = require("../dispatch-policy/dispatch-policy.service");
 const storage_key_util_1 = require("../common/utils/storage-key.util");
 const unpaid_booking_util_1 = require("../common/utils/unpaid-booking.util");
@@ -44,8 +48,9 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
     mail;
     dispatchPolicy;
     guideConfirmation;
+    transportRequests;
     logger = new common_1.Logger(AssignmentsService_1.name);
-    constructor(prisma, auditService, board, notificationService, gateway, storage, drive, mail, dispatchPolicy, guideConfirmation) {
+    constructor(prisma, auditService, board, notificationService, gateway, storage, drive, mail, dispatchPolicy, guideConfirmation, transportRequests) {
         this.prisma = prisma;
         this.auditService = auditService;
         this.board = board;
@@ -56,6 +61,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         this.mail = mail;
         this.dispatchPolicy = dispatchPolicy;
         this.guideConfirmation = guideConfirmation;
+        this.transportRequests = transportRequests;
     }
     include = {
         bookings: {
@@ -113,7 +119,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         },
     };
     async findBoard(actor) {
-        const startOfToday = new Date();
+        const startOfToday = (0, system_clock_util_1.systemNow)();
         startOfToday.setHours(0, 0, 0, 0);
         const maxDate = new Date(startOfToday);
         maxDate.setDate(maxDate.getDate() + 90);
@@ -147,8 +153,8 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         });
     }
     async getBoardCrew() {
-        const startOfToday = (0, crew_availability_util_1.hcmStartOfDay)(new Date());
-        const endOfToday = (0, crew_availability_util_1.hcmEndOfDay)(new Date());
+        const startOfToday = (0, crew_availability_util_1.hcmStartOfDay)((0, system_clock_util_1.systemNow)());
+        const endOfToday = (0, crew_availability_util_1.hcmEndOfDay)((0, system_clock_util_1.systemNow)());
         const active = await this.prisma.assignment.findMany({
             where: {
                 status: { not: client_1.AssignmentStatus.CANCELED },
@@ -406,11 +412,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         return { from, to, guides, drivers };
     }
     async dispatchAllBoard(targetDate, options) {
-        const override = !!options?.override;
-        if (override && options?.actor?.role !== client_1.RoleType.ADMIN) {
-            throw new common_1.ForbiddenException('Only an administrator can override dispatch readiness');
-        }
-        const range = this.dispatchPolicy.dayRange(targetDate ?? new Date());
+        const range = this.dispatchPolicy.dayRange(targetDate ?? (0, system_clock_util_1.systemNow)());
         if (!options?.ignoreWindow) {
             const window = await this.dispatchPolicy.windowFor(range.start);
             if (!window.open) {
@@ -437,6 +439,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             },
             select: {
                 id: true,
+                code: true,
                 guideId: true,
                 driverId: true,
                 vehicleId: true,
@@ -474,14 +477,114 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 skippedUnpaid: 0,
                 skippedUnconfirmed: 0,
                 skippedProvider: 0,
+                providerRequested: 0,
             };
+        let providerRequested = 0;
+        const providerPendingIds = new Set();
+        for (const item of items) {
+            if (this.isOutsourced(item) || item.driverId)
+                continue;
+            const external = !!item.providerId && item.provider?.isCompany === false;
+            const chosenProviderId = options?.providerIds?.[item.id] ?? null;
+            if (!external && !chosenProviderId && !options?.autoPickProvider) {
+                continue;
+            }
+            const guideType = item.guide?.guideProfile?.type ?? client_1.GuideType.FREELANCE;
+            if (item.executionMode !== client_1.AssignmentExecutionMode.COMPANY_DRIVER_ONLY &&
+                (!item.guideId || item.guideDeclinedAt)) {
+                continue;
+            }
+            if (item.guideId &&
+                guideType === client_1.GuideType.FREELANCE &&
+                !item.guideConfirmedAt) {
+                continue;
+            }
+            if (item.bookings.some((booking) => (0, unpaid_booking_util_1.isUnpaidPayPalBooking)(booking))) {
+                continue;
+            }
+            try {
+                await this.assertCrewAvailableForDates(item.guideId, null, item.startDate, item.endDate, item.id);
+            }
+            catch {
+                continue;
+            }
+            try {
+                const result = await this.transportRequests.requestForDispatch(item.id, {
+                    autoPickProvider: !!options?.autoPickProvider,
+                    providerId: chosenProviderId,
+                    actorId: options?.actor?.id ?? null,
+                });
+                if (!result.requested)
+                    continue;
+                providerRequested += 1;
+                const requestedAssignment = await this.findOne(item.id);
+                if (requestedAssignment.status === client_1.AssignmentStatus.PENDING) {
+                    providerPendingIds.add(item.id);
+                    await this.notifyGuideProviderRequested(requestedAssignment);
+                    await this.sendDispatchMails(requestedAssignment, {
+                        providerRequestSent: true,
+                        providerPending: true,
+                    });
+                }
+                else {
+                    await this.sendStatusNotifications(requestedAssignment, client_1.AssignmentStatus.PENDING, client_1.AssignmentStatus.DISPATCHED, { skipAdminNotifications: true });
+                    await this.sendDispatchMails(requestedAssignment, {
+                        providerRequestSent: true,
+                    });
+                }
+            }
+            catch (error) {
+                this.logger.warn(`Provider request for ${item.code ?? item.id} failed: ${error.message}`);
+            }
+        }
+        const currentItems = await this.prisma.assignment.findMany({
+            where: {
+                id: { in: items.map((a) => a.id) },
+                status: {
+                    in: [
+                        client_1.AssignmentStatus.PENDING,
+                        client_1.AssignmentStatus.DRAFT_ASSIGNED,
+                        client_1.AssignmentStatus.TRANSFERRED,
+                    ],
+                },
+            },
+            select: {
+                id: true,
+                status: true,
+                guideId: true,
+                driverId: true,
+                vehicleId: true,
+                providerId: true,
+                provider: { select: { isCompany: true } },
+                providerRequestStatus: true,
+                guideDeclinedAt: true,
+                guideConfirmedAt: true,
+                guideConfirmationRequestedAt: true,
+                guide: { select: { guideProfile: { select: { type: true } } } },
+                executionMode: true,
+                partnerStatus: true,
+                startDate: true,
+                endDate: true,
+                bookings: {
+                    where: { status: { not: client_1.BookingStatus.CANCELED } },
+                    select: {
+                        id: true,
+                        channel: true,
+                        status: true,
+                        payment: true,
+                        paymentMethod: true,
+                        payLater: true,
+                    },
+                },
+            },
+        });
         const externalProvider = (a) => !!a.providerId && a.provider?.isCompany === false;
         const providerBlocked = (a) => externalProvider(a) &&
             (!a.driverId ||
                 !a.vehicleId ||
-                (!override && a.providerRequestStatus !== client_1.TransportRequestStatus.ASSIGNED));
-        const providerBlockedCount = items.filter(providerBlocked).length;
-        const withCrew = items.filter((a) => {
+                a.providerRequestStatus !== client_1.TransportRequestStatus.ASSIGNED);
+        const providerBlockedCount = currentItems.filter((a) => !providerPendingIds.has(a.id) && providerBlocked(a)).length;
+        const withCrew = currentItems.filter((a) => {
             if (providerBlocked(a))
                 return false;
             if (this.isOutsourced(a))
@@ -491,7 +594,10 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             }
             return !!a.guideId && !!a.driverId && !a.guideDeclinedAt;
         });
-        const skipped = items.length - withCrew.length - providerBlockedCount;
+        const skipped = currentItems.length -
+            withCrew.length -
+            providerBlockedCount -
+            providerPendingIds.size;
         const collectable = withCrew.filter((a) => !a.bookings.some((booking) => (0, unpaid_booking_util_1.isUnpaidPayPalBooking)(booking)));
         const skippedUnpaid = withCrew.length - collectable.length;
         const guideNeedsConfirmation = (a) => !!a.guideId &&
@@ -499,9 +605,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 client_1.GuideType.FREELANCE &&
             !a.guideConfirmedAt &&
             !a.guideDeclinedAt;
-        const confirmable = override
-            ? collectable
-            : collectable.filter((a) => !guideNeedsConfirmation(a));
+        const confirmable = collectable.filter((a) => !guideNeedsConfirmation(a));
         const skippedUnconfirmed = collectable.length - confirmable.length;
         const ready = [];
         let skippedOnLeave = 0;
@@ -535,6 +639,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 skippedUnpaid,
                 skippedUnconfirmed,
                 skippedProvider: providerBlockedCount,
+                providerRequested,
             });
             this.gateway.notifyAll('transport:refresh', { action: 'DISPATCH_ALL' });
             return {
@@ -544,6 +649,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 skippedUnpaid,
                 skippedUnconfirmed,
                 skippedProvider: providerBlockedCount,
+                providerRequested,
             };
         }
         const ids = ready.map((a) => a.id);
@@ -563,6 +669,10 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         });
         for (const assignment of dispatchedAssignments) {
             await this.sendStatusNotifications(assignment, client_1.AssignmentStatus.PENDING, client_1.AssignmentStatus.DISPATCHED, { skipAdminNotifications: true });
+            await this.sendDispatchMails(assignment, {
+                includeAdmin: false,
+                providerRequestSent: false,
+            });
         }
         const skipNotes = [
             skipped > 0 ? `${skipped} missing crew/outsourced` : '',
@@ -577,7 +687,16 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             day: '2-digit',
             month: 'short',
             timeZone: 'Asia/Ho_Chi_Minh',
-        }).format(range.start)} have been confirmed.${skipNotes ? ` Skipped: ${skipNotes}.` : ''}`, { kind: 'DISPATCH_SUMMARY', dispatched: ids.length, skipped, skippedOnLeave, skippedUnpaid, skippedUnconfirmed, skippedProvider: providerBlockedCount });
+        }).format(range.start)} have been confirmed.${skipNotes ? ` Skipped: ${skipNotes}.` : ''}`, { kind: 'DISPATCH_SUMMARY', dispatched: ids.length, skipped, skippedOnLeave, skippedUnpaid, skippedUnconfirmed, skippedProvider: providerBlockedCount, providerRequested });
+        await this.mailAdminOffice(`Dispatch summary: ${new Intl.DateTimeFormat('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            timeZone: 'Asia/Ho_Chi_Minh',
+        }).format(range.start)}`, `${ids.length} bus(es) were confirmed. ${providerRequested} provider request(s) were sent.${skipNotes ? ` Skipped: ${skipNotes}.` : ''}`, 'DISPATCH_SUMMARY', [
+            { label: 'Dispatched', value: `${ids.length}` },
+            { label: 'Provider requests', value: `${providerRequested}` },
+            ...(skipNotes ? [{ label: 'Skipped', value: skipNotes }] : []),
+        ]);
         this.gateway.notifyAll('transport:refresh', { action: 'DISPATCH_ALL' });
         await this.auditService.log({
             entityType: 'Assignment',
@@ -590,7 +709,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 skippedUnpaid,
                 skippedUnconfirmed,
                 skippedProvider: providerBlockedCount,
-                override,
+                providerRequested,
             },
         });
         return {
@@ -600,6 +719,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             skippedUnpaid,
             skippedUnconfirmed,
             skippedProvider: providerBlockedCount,
+            providerRequested,
         };
     }
     async getBoardMode() {
@@ -686,7 +806,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
     }
     async setBoardOrigin(origin) {
         const before = await this.dispatchPolicy.getMode();
-        const startOfToday = new Date();
+        const startOfToday = (0, system_clock_util_1.systemNow)();
         startOfToday.setHours(0, 0, 0, 0);
         const writes = [
             this.prisma.assignment.updateMany({
@@ -705,10 +825,10 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         if (origin === client_1.AssignmentOrigin.AUTO_ASSIGN && !before.autoMode) {
             writes.push(this.prisma.systemSetting.upsert({
                 where: { key: 'autoModeActivatedAt' },
-                update: { value: new Date().toISOString() },
+                update: { value: (0, system_clock_util_1.systemNow)().toISOString() },
                 create: {
                     key: 'autoModeActivatedAt',
-                    value: new Date().toISOString(),
+                    value: (0, system_clock_util_1.systemNow)().toISOString(),
                 },
             }));
         }
@@ -719,45 +839,16 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
     async assertCrewAvailableForDates(guideId, driverId, startDate, endDate, excludeAssignmentId) {
         await (0, crew_availability_util_1.assertCrewAvailableForDates)(this.prisma, guideId, driverId, startDate, endDate, excludeAssignmentId);
     }
-    async assertProviderOwnsAssignment(actor, dto) {
-        if ((dto.providerId ?? null) !== actor.providerId) {
-            throw new common_1.ForbiddenException('Cannot create an assignment for another provider');
-        }
-        if (dto.vehicleId) {
-            const v = await this.prisma.vehicle.findUnique({
-                where: { id: dto.vehicleId },
-            });
-            if (!v || v.providerId !== actor.providerId) {
-                throw new common_1.ForbiddenException('Vehicle does not belong to your provider');
-            }
-        }
-        if (dto.driverId) {
-            const drv = await this.prisma.user.findUnique({
-                where: { id: dto.driverId },
-            });
-            if (!drv || drv.providerId !== actor.providerId) {
-                throw new common_1.ForbiddenException('Driver does not belong to your provider');
-            }
-        }
-    }
     async resolvePriceOverride(dto) {
-        const provId = dto.providerId ?? null;
-        let isCompany = false;
-        if (provId) {
-            const p = await this.prisma.transportationProvider.findUnique({
-                where: { id: provId },
-                select: { isCompany: true },
-            });
-            isCompany = p?.isCompany ?? false;
-        }
-        else if (dto.vehicleId) {
-            const v = await this.prisma.vehicle.findUnique({
+        if (dto.vehicleId) {
+            const vehicle = await this.prisma.vehicle.findUnique({
                 where: { id: dto.vehicleId },
                 select: { provider: { select: { isCompany: true } } },
             });
-            isCompany = v?.provider?.isCompany ?? false;
+            if (vehicle?.provider?.isCompany)
+                return 0;
         }
-        return isCompany ? 0 : (dto.priceOverride ?? null);
+        return dto.priceOverride ?? null;
     }
     decorateBoardCard(a) {
         const totalPax = a.totalPax ??
@@ -977,10 +1068,10 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         }
         const startDate = new Date(dto.startDate);
         const endDate = new Date(dto.endDate);
-        await this.assertCrewAvailableForDates(dto.guideId, dto.driverId, startDate, endDate);
-        if (actor?.role === client_1.RoleType.TRANSPORT_PROVIDER) {
-            await this.assertProviderOwnsAssignment(actor, dto);
+        if (dto.guideId) {
+            await this.assertCrewWriteWindow(startDate, 'assign the guide');
         }
+        await this.assertCrewAvailableForDates(dto.guideId, null, startDate, endDate);
         if (dto.status !== undefined &&
             dto.status !== client_1.AssignmentStatus.PENDING &&
             dto.status !== client_1.AssignmentStatus.DRAFT_ASSIGNED) {
@@ -993,9 +1084,6 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 tourName: dto.tourName,
                 startDate,
                 endDate,
-                vehicleId: dto.vehicleId,
-                providerId: dto.providerId,
-                driverId: dto.driverId,
                 guideId: dto.guideId,
                 executionMode: dto.executionMode ?? client_1.AssignmentExecutionMode.COMPANY_GUIDED,
                 status: dto.status ?? client_1.AssignmentStatus.PENDING,
@@ -1023,9 +1111,6 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         this.assertDetailsUnlocked(before, actor);
         this.assertPartnerLocked(before);
         if (dto.guideId !== undefined ||
-            dto.driverId !== undefined ||
-            dto.providerId !== undefined ||
-            dto.vehicleId !== undefined ||
             dto.startDate !== undefined ||
             dto.endDate !== undefined) {
             await this.assertDispatchedUpdateAllowed(before, actor);
@@ -1036,15 +1121,18 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         if (dto.startDate !== undefined || dto.endDate !== undefined) {
             await this.assertNotSealed(before.startDate, 'change the trip dates', before.status);
         }
+        if (dto.guideId !== undefined) {
+            const writeDate = dto.startDate ? new Date(dto.startDate) : before.startDate;
+            await this.assertCrewWriteWindow(writeDate, 'change the guide');
+        }
         const startDate = dto.startDate
             ? new Date(dto.startDate)
             : before.startDate;
         const endDate = dto.endDate ? new Date(dto.endDate) : before.endDate;
         if (dto.guideId !== undefined ||
-            dto.driverId !== undefined ||
             dto.startDate !== undefined ||
             dto.endDate !== undefined) {
-            await this.assertCrewAvailableForDates(dto.guideId !== undefined ? dto.guideId : before.guideId, dto.driverId !== undefined ? dto.driverId : before.driverId, startDate, endDate, id);
+            await this.assertCrewAvailableForDates(dto.guideId !== undefined ? dto.guideId : before.guideId, before.driverId, startDate, endDate, id);
         }
         if (dto.status !== undefined && dto.status !== before.status) {
             throw new common_1.BadRequestException('Change assignment status through PUT /assignments/:id/status so dispatch, recall and completion rules are enforced.');
@@ -1056,15 +1144,11 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 tourName: dto.tourName,
                 startDate: dto.startDate ? startDate : undefined,
                 endDate: dto.endDate ? endDate : undefined,
-                vehicleId: dto.vehicleId,
-                providerId: dto.providerId,
-                driverId: dto.driverId,
                 guideId: dto.guideId,
                 executionMode: dto.executionMode,
                 sequenceIndex: dto.sequenceIndex,
                 priceOverride: await this.resolvePriceOverride({
-                    providerId: dto.providerId !== undefined ? dto.providerId : before.providerId,
-                    vehicleId: dto.vehicleId !== undefined ? dto.vehicleId : before.vehicleId,
+                    vehicleId: before.vehicleId,
                     priceOverride: dto.priceOverride,
                 }),
                 tripNotes: dto.tripNotes,
@@ -1106,6 +1190,17 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" (${label}) — dispatch is open ${window.openTime}–${window.cutoffTime} HCM on the day before departure.`);
         }
     }
+    async assertCrewWriteWindow(startDate, action) {
+        const window = await this.dispatchPolicy.windowFor(startDate);
+        if (!window.open) {
+            const label = new Intl.DateTimeFormat('en-GB', {
+                day: '2-digit',
+                month: 'short',
+                timeZone: 'Asia/Ho_Chi_Minh',
+            }).format(new Date(startDate));
+            throw new common_1.BadRequestException(`Cannot ${action} for ${label} — crew assignment is open ${window.openTime}–${window.cutoffTime} HCM on the day before departure.`);
+        }
+    }
     async assertNotSealed(startDate, action, status) {
         const lockedStatuses = [
             client_1.AssignmentStatus.DISPATCHED,
@@ -1123,7 +1218,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
     async getSealInfo(date) {
         return this.dispatchPolicy.getSealInfo(date);
     }
-    assertCrewAssigned(assignment, allowProviderOverride = false) {
+    assertCrewAssigned(assignment, providerRequestPending = false) {
         if (this.isOutsourced(assignment)) {
             throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — it is handled by the partner agency.`);
         }
@@ -1139,6 +1234,8 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             assignment.guideDeclinedAt) {
             throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — the tour guide declined this assignment. Reassign a guide or confirm on their behalf first.`);
         }
+        if (providerRequestPending)
+            return;
         if (!assignment.driverId)
             missing.push('driver');
         const externalProvider = !!assignment.providerId && assignment.provider?.isCompany === false;
@@ -1148,7 +1245,6 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — assign a ${missing.join(' and ')} first.`);
         }
         if (externalProvider &&
-            !allowProviderOverride &&
             assignment.providerRequestStatus !== client_1.TransportRequestStatus.ASSIGNED) {
             throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — the transport provider has not assigned a driver and vehicle yet.`);
         }
@@ -1167,15 +1263,15 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             throw new common_1.BadRequestException(`Cannot finish "${assignment.code ?? 'Bus'}" — the freelance tour guide has not confirmed this assignment. Confirm it in Guide confirmations (or reassign) first.`);
         }
     }
-    assertFreelanceGuideConfirmed(assignment, allowOverride = false) {
-        if (allowOverride || !assignment.guideId || assignment.guideDeclinedAt) {
+    assertFreelanceGuideConfirmed(assignment) {
+        if (!assignment.guideId || assignment.guideDeclinedAt) {
             return;
         }
         const type = assignment.guide?.guideProfile?.type ?? client_1.GuideType.FREELANCE;
         if (type !== client_1.GuideType.FREELANCE)
             return;
         if (!assignment.guideConfirmedAt) {
-            throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — the freelance tour guide has not confirmed yet. Wait for confirmation, reassign, or use the admin override.`);
+            throw new common_1.BadRequestException(`Cannot dispatch "${assignment.code ?? 'Bus'}" — the freelance tour guide has not confirmed yet. Wait for confirmation or reassign the guide.`);
         }
     }
     async assertRecallAllowed(assignment) {
@@ -1183,7 +1279,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         const [hours, minutes] = time.split(':').map(Number);
         const cutoff = new Date(assignment.startDate);
         cutoff.setHours(hours, minutes, 0, 0);
-        if (Date.now() > cutoff.getTime()) {
+        if ((0, system_clock_util_1.systemNowMs)() > cutoff.getTime()) {
             throw new common_1.BadRequestException(`Recall locked — the ${time} cutoff has passed for "${assignment.code ?? 'Bus'}". The tour is considered departed; cancel it instead if needed.`);
         }
     }
@@ -1196,7 +1292,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         const [hours, minutes] = time.split(':').map(Number);
         const cutoff = new Date(assignment.startDate);
         cutoff.setHours(hours, minutes, 0, 0);
-        if (Date.now() > cutoff.getTime()) {
+        if ((0, system_clock_util_1.systemNowMs)() > cutoff.getTime()) {
             throw new common_1.ConflictException(`"${assignment.code ?? 'Bus'}" has departed and the ${time} cutoff has passed. Only an administrator can change crew, vehicle, provider or dates now.`);
         }
     }
@@ -1291,9 +1387,6 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         const before = await this.findOne(id);
         if (dto.status === before.status)
             return before;
-        if (dto.override && actor?.role !== client_1.RoleType.ADMIN) {
-            throw new common_1.ForbiddenException('Only an administrator can override dispatch readiness');
-        }
         if (before.status === client_1.AssignmentStatus.WAITING_LIST) {
             throw new common_1.BadRequestException('Waiting-list buses are placed onto a real bus by moving their bookings on the Dispatch Board. They cannot change status directly.');
         }
@@ -1302,8 +1395,17 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         }
         if (dto.status === client_1.AssignmentStatus.DISPATCHED) {
             await this.assertDispatchableWindow(before);
-            this.assertCrewAssigned(before, !!dto.override);
-            this.assertFreelanceGuideConfirmed(before, !!dto.override);
+            if (!before.driverId && !dto.providerId) {
+                throw new common_1.BadRequestException(`Cannot dispatch "${before.code ?? 'Bus'}" — choose a transport provider first. The provider will confirm the driver and vehicle.`);
+            }
+            this.assertCrewAssigned(before, !before.driverId);
+            this.assertFreelanceGuideConfirmed(before);
+            if (!before.driverId) {
+                await this.transportRequests.requestForDispatch(id, {
+                    actorId: actor?.id ?? null,
+                    providerId: dto.providerId ?? null,
+                });
+            }
             await this.assertCrewAvailableForDates(before.guideId, before.driverId, before.startDate, before.endDate, id);
             const unpaid = await this.prisma.booking.count({
                 where: {
@@ -1334,13 +1436,55 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 throw new common_1.BadRequestException('Cannot mark COMPLETED before Accounting locks the money. Verify the money sheet in the Accounting Room first.');
             }
         }
-        if (dto.status === client_1.AssignmentStatus.DISPATCHED) {
+        const dispatchResult = await this.prisma.assignment.findUnique({
+            where: { id },
+            select: {
+                status: true,
+                driverId: true,
+                providerId: true,
+                provider: { select: { isCompany: true } },
+            },
+        });
+        const providerRequestSent = dto.status === client_1.AssignmentStatus.DISPATCHED &&
+            !!dispatchResult?.providerId &&
+            dispatchResult.provider?.isCompany === false &&
+            !dispatchResult.driverId;
+        const nextStatus = dto.status === client_1.AssignmentStatus.DISPATCHED && providerRequestSent
+            ? client_1.AssignmentStatus.PENDING
+            : dto.status;
+        if (nextStatus !== dto.status) {
+            const requestedAssignment = await this.findOne(id);
+            await this.notifyGuideProviderRequested(requestedAssignment);
+            await this.notifyAdminOffice('Provider requested', `"${requestedAssignment.code ?? 'Bus'}" is waiting for the provider to confirm a driver and vehicle.`, {
+                kind: 'PROVIDER_REQUESTED',
+                assignmentId: id,
+                url: '/bookings?tab=assignments',
+            });
+            await this.sendDispatchMails(requestedAssignment, {
+                includeAdmin: true,
+                providerRequestSent: true,
+                providerPending: true,
+            });
+            this.gateway.broadcastAssignmentChange(id, nextStatus, [requestedAssignment.guideId].filter(Boolean));
+            await this.auditService.log({
+                entityType: 'Assignment',
+                entityId: id,
+                action: 'DISPATCH_PROVIDER_REQUEST',
+                beforeData: { status: before.status },
+                afterData: {
+                    status: nextStatus,
+                    providerId: requestedAssignment.providerId,
+                },
+            });
+            return requestedAssignment;
+        }
+        if (nextStatus === client_1.AssignmentStatus.DISPATCHED) {
             await this.prisma.booking.updateMany({
                 where: { assignmentId: id, status: client_1.BookingStatus.PENDING },
                 data: { status: client_1.BookingStatus.ASSIGNED },
             });
         }
-        else if (dto.status === client_1.AssignmentStatus.CANCELED) {
+        else if (nextStatus === client_1.AssignmentStatus.CANCELED) {
             await this.prisma.booking.updateMany({
                 where: { assignmentId: id, status: client_1.BookingStatus.ASSIGNED },
                 data: { status: client_1.BookingStatus.PENDING, assignmentId: null },
@@ -1348,18 +1492,24 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         }
         const assignment = await this.prisma.assignment.update({
             where: { id },
-            data: { status: dto.status },
+            data: { status: nextStatus },
             include: this.include,
         });
         const affectedUserIds = [assignment.driverId, assignment.guideId].filter(Boolean);
-        const notifResult = await this.sendStatusNotifications(assignment, before.status, dto.status);
-        this.gateway.broadcastAssignmentChange(id, dto.status, affectedUserIds);
+        const notifResult = await this.sendStatusNotifications(assignment, before.status, nextStatus);
+        if (dto.status === client_1.AssignmentStatus.DISPATCHED) {
+            await this.sendDispatchMails(assignment, {
+                includeAdmin: true,
+                providerRequestSent,
+            });
+        }
+        this.gateway.broadcastAssignmentChange(id, nextStatus, affectedUserIds);
         await this.auditService.log({
             entityType: 'Assignment',
             entityId: id,
-            action: `UPDATE_STATUS:${dto.status}`,
+            action: `UPDATE_STATUS:${nextStatus}`,
             beforeData: { status: before.status },
-            afterData: { status: dto.status },
+            afterData: { status: nextStatus, providerRequestSent },
         });
         return this.findOne(id);
     }
@@ -1473,6 +1623,139 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 url: '/bookings?tab=assignments',
             });
             this.gateway.notifyUser(admin.id, 'notification', notif);
+        }
+    }
+    async notifyAdminOffice(title, message, data) {
+        const admins = await this.prisma.user.findMany({
+            where: {
+                role: { in: [client_1.RoleType.ADMIN, client_1.RoleType.OFFICE] },
+                isActive: true,
+            },
+            select: { id: true },
+        });
+        for (const admin of admins) {
+            const notif = await this.notificationService.create(admin.id, client_1.NotificationType.GENERAL, title, message, data);
+            this.gateway.notifyUser(admin.id, 'notification', notif);
+        }
+    }
+    async notifyGuideProviderRequested(assignment) {
+        if (!assignment.guideId)
+            return;
+        const code = assignment.code ?? assignment.id;
+        const tour = assignment.tourName ?? 'Tour';
+        const notif = await this.notificationService.create(assignment.guideId, client_1.NotificationType.ASSIGNED, `✅ ${code} — dispatched to provider`, `${tour} has been dispatched to the transport provider. The driver and vehicle will be confirmed before departure.`, {
+            kind: 'DISPATCH_STATUS',
+            assignmentId: assignment.id,
+            toStatus: client_1.AssignmentStatus.DISPATCHED,
+            url: '/tour-guide/my-trips',
+        });
+        this.gateway.notifyUser(assignment.guideId, 'notification', notif);
+    }
+    async mailUsersByIds(userIds, title, message, note, reference, details = []) {
+        const ids = [...new Set(userIds.filter(Boolean))];
+        if (ids.length === 0)
+            return;
+        const users = await this.prisma.user.findMany({
+            where: { id: { in: ids }, isActive: true },
+            select: { email: true },
+        });
+        const to = users
+            .map((user) => user.email)
+            .filter((email) => !!email);
+        if (to.length === 0)
+            return;
+        try {
+            await this.mail.sendTransportAlert({
+                to,
+                title,
+                message,
+                note,
+                reference,
+                details,
+            });
+        }
+        catch (error) {
+            this.logger.warn(`Dispatch e-mail to ${to.join(', ')} failed: ${error.message}`);
+        }
+    }
+    async mailAdminOffice(title, message, reference, details = []) {
+        const users = await this.prisma.user.findMany({
+            where: {
+                role: { in: [client_1.RoleType.ADMIN, client_1.RoleType.OFFICE] },
+                isActive: true,
+            },
+            select: { email: true },
+        });
+        const to = users
+            .map((user) => user.email)
+            .filter((email) => !!email);
+        if (to.length === 0)
+            return;
+        try {
+            await this.mail.sendTransportAlert({
+                to,
+                title,
+                message,
+                note: transport_alert_template_1.MAIL_LOGIN_DETAIL_NOTE,
+                reference,
+                details,
+            });
+        }
+        catch (error) {
+            this.logger.warn(`Dispatch summary e-mail failed: ${error.message}`);
+        }
+    }
+    async mailProviderUsers(providerId, title, message, note, reference, details = []) {
+        const users = await this.prisma.user.findMany({
+            where: {
+                providerId,
+                role: client_1.RoleType.TRANSPORT_PROVIDER,
+                isActive: true,
+            },
+            select: { id: true },
+        });
+        await this.mailUsersByIds(users.map((user) => user.id), title, message, note, reference, details);
+    }
+    dispatchMailDetails(assignment) {
+        const pickup = (0, mail_format_util_1.formatMailPickup)(assignment.pickupInfo, assignment.bookings);
+        return [
+            {
+                label: 'Bus',
+                value: assignment.code ?? assignment.id,
+                highlight: true,
+            },
+            { label: 'Tour', value: assignment.tourName ?? 'Tour' },
+            {
+                label: 'Departure',
+                value: (0, mail_format_util_1.formatMailDateTime)(assignment.startDate),
+            },
+            { label: 'Guests', value: `${assignment.totalPax ?? 0} pax` },
+            { label: 'Guide', value: assignment.guide?.name ?? '-' },
+            { label: 'Driver', value: assignment.driver?.name ?? '-' },
+            { label: 'Vehicle', value: assignment.vehicle?.plateNumber ?? '-' },
+            { label: 'Provider', value: assignment.provider?.name ?? '-' },
+            ...(pickup ? [{ label: 'Pickup', value: pickup }] : []),
+        ];
+    }
+    async sendDispatchMails(assignment, options) {
+        const ref = assignment.code ?? assignment.id;
+        const details = this.dispatchMailDetails(assignment);
+        const providerPending = !!options?.providerPending;
+        if (assignment.guideId) {
+            await this.mailUsersByIds([assignment.guideId], `Trip confirmed: ${ref}`, providerPending
+                ? 'Your trip has been dispatched to the transport provider. The driver and vehicle will be confirmed before departure.'
+                : 'Your trip has been confirmed. Review the trip details below.', transport_alert_template_1.MAIL_LOGIN_DETAIL_NOTE, ref, details);
+        }
+        if (assignment.driverId) {
+            await this.mailUsersByIds([assignment.driverId], `Trip confirmed: ${ref}`, 'Your trip has been confirmed. Review the trip details below.', transport_alert_template_1.MAIL_LOGIN_DETAIL_NOTE, ref, details);
+        }
+        if (assignment.providerId && !options?.providerRequestSent) {
+            await this.mailProviderUsers(assignment.providerId, `Transport confirmed: ${ref}`, 'This transport route has been confirmed. Review the trip details below.', transport_alert_template_1.MAIL_LOGIN_CONFIRM_NOTE, ref, details);
+        }
+        if (options?.includeAdmin) {
+            await this.mailAdminOffice(providerPending ? `Provider requested: ${ref}` : `Dispatched: ${ref}`, providerPending
+                ? 'The trip below has been handed to a transport provider. It will be confirmed once the provider assigns a driver and vehicle.'
+                : 'The trip below has been dispatched.', ref, details);
         }
     }
     async assignBookings(id, dto, actor) {
@@ -1603,12 +1886,6 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             await this.assertNotSealed(fromAssignment.startDate, 'move bookings', fromAssignment.status);
             await this.assertNotSealed(toAssignment.startDate, 'move bookings', toAssignment.status);
         }
-        else {
-            const opensAt = this.dispatchPolicy.latePlacementOpenAt(toAssignment.startDate);
-            if (Date.now() < opensAt.getTime()) {
-                throw new common_1.ConflictException(`Late bookings can be placed from 05:00 on the departure day (${opensAt.toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' })}).`);
-            }
-        }
         const booking = await this.prisma.booking.findUnique({
             where: { id: bookingId },
             select: { tour: { select: { name: true } } },
@@ -1625,14 +1902,15 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             where: { id: fromAssignmentId },
             select: { id: true },
         });
-        if (sourceStillExists) {
-            await this.prisma.booking.update({
-                where: { id: bookingId },
-                data: { movedFromBusId: fromAssignmentId },
-            });
-        }
+        await this.prisma.booking.update({
+            where: { id: bookingId },
+            data: {
+                movedFromBusId: sourceStillExists ? fromAssignmentId : null,
+                movedFromBusCode: fromAssignment?.code ?? null,
+            },
+        });
         await this.confirmLateBookings([bookingId]);
-        await this.notifyMoveBooking(fromAssignmentId, toAssignmentId, bookingId);
+        await this.notifyMoveBooking(fromAssignment, toAssignment, bookingId);
         this.gateway.notifyAll('board:refresh', {
             assignmentId: fromAssignmentId,
             action: 'move_out',
@@ -1667,37 +1945,70 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             this.logger.warn(`Could not release late-booking confirmation: ${error.message}`);
         }
     }
-    async notifyMoveBooking(fromAssignmentId, toAssignmentId, bookingId) {
-        const [from, to, booking] = await Promise.all([
-            this.prisma.assignment.findUnique({
-                where: { id: fromAssignmentId },
-                select: { code: true, tourName: true, guideId: true },
-            }),
-            this.prisma.assignment.findUnique({
-                where: { id: toAssignmentId },
-                select: { code: true, tourName: true, guideId: true },
-            }),
-            this.prisma.booking.findUnique({
-                where: { id: bookingId },
-                select: { bookingRef: true, customerName: true },
-            }),
-        ]);
+    async notifyMoveBooking(from, to, bookingId) {
+        const booking = await this.prisma.booking.findUnique({
+            where: { id: bookingId },
+            select: { bookingRef: true, customerName: true },
+        });
+        const fromCode = from?.code ?? 'Bus A';
+        const toCode = to?.code ?? 'Bus B';
         const guest = `${booking?.customerName ?? 'Passenger'}${booking?.bookingRef ? ` (${booking.bookingRef})` : ''}`;
-        const recipients = [
-            {
-                id: from?.guideId,
-                body: `Booking ${guest} has been moved out of your bus ${from?.code ?? ''}.`,
-            },
-            {
-                id: to?.guideId,
-                body: `Booking ${guest} has just been moved into your bus ${to?.code ?? ''}. Check the passenger list before departure.`,
-            },
-        ];
+        const title = `🔄 ${fromCode} → ${toCode} — Passenger moved`;
+        const commonData = {
+            kind: 'MOVE_BOOKING',
+            bookingId,
+            fromAssignmentId: from?.id ?? null,
+            toAssignmentId: to?.id ?? null,
+            fromCode,
+            toCode,
+        };
+        const recipients = [];
+        const addUsers = (ids, side, role) => {
+            for (const id of ids) {
+                if (!id)
+                    continue;
+                if (!recipients.some((r) => r.id === id)) {
+                    recipients.push({ id, side, role });
+                }
+            }
+        };
+        addUsers([from?.guideId], 'from', 'guide');
+        addUsers([from?.driverId], 'from', 'driver');
+        addUsers([to?.guideId], 'to', 'guide');
+        addUsers([to?.driverId], 'to', 'driver');
+        const providerIds = new Set([from?.providerId, to?.providerId].filter(Boolean));
+        if (providerIds.size > 0) {
+            const providerUsers = await this.prisma.user.findMany({
+                where: {
+                    role: client_1.RoleType.TRANSPORT_PROVIDER,
+                    providerId: { in: [...providerIds] },
+                    isActive: true,
+                },
+                select: { id: true, providerId: true },
+            });
+            for (const user of providerUsers) {
+                addUsers([user.id], user.providerId === from?.providerId ? 'from' : 'to', 'provider');
+            }
+        }
+        if (from?.status === client_1.AssignmentStatus.WAITING_LIST) {
+            await this.notifyAdminOffice(`🔄 Late booking placed — ${fromCode} → ${toCode}`, `Booking ${guest} was placed from ${fromCode} into ${toCode}. Check the passenger list before departure.`, { ...commonData, kind: 'LATE_BOOKING_PLACED', url: '/bookings?tab=assignments' });
+        }
         for (const r of recipients) {
-            if (!r.id)
-                continue;
-            const notif = await this.notificationService.create(r.id, client_1.NotificationType.TRANSFERRED, `🔄 ${to?.code ?? 'Bus'} — Passenger changed`, r.body, { bookingId, fromAssignmentId, toAssignmentId });
-            this.gateway.notifyUser(r.id, 'notification', notif);
+            const url = r.role === 'guide'
+                ? '/tour-guide/my-trips'
+                : r.role === 'driver'
+                    ? '/driver/my-trips'
+                    : '/transport-provider/requests';
+            const body = r.side === 'from'
+                ? `Booking ${guest} was moved out of bus ${fromCode} into bus ${toCode}.`
+                : `Booking ${guest} was placed into your bus ${toCode} from ${fromCode}. Check the passenger list before departure.`;
+            try {
+                const notif = await this.notificationService.create(r.id, client_1.NotificationType.TRANSFERRED, title, body, { ...commonData, url });
+                this.gateway.notifyUser(r.id, 'notification', notif);
+            }
+            catch (error) {
+                this.logger.warn(`Could not notify passenger move for user ${r.id}: ${error.message}`);
+            }
         }
     }
     async refreshSummary(assignmentId) {
@@ -1822,7 +2133,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         if (!partner.isActive) {
             throw new common_1.BadRequestException('Partner agency is inactive');
         }
-        const now = new Date();
+        const now = (0, system_clock_util_1.systemNow)();
         const currency = (dto.currency ?? 'VND').trim().toUpperCase() || 'VND';
         await this.prisma.$transaction(async (tx) => {
             await tx.assignment.update({
@@ -1940,7 +2251,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 data: {
                     executionMode: nextMode,
                     partnerStatus: client_1.PartnerHandoffStatus.RETURNED,
-                    partnerReturnedAt: new Date(),
+                    partnerReturnedAt: (0, system_clock_util_1.systemNow)(),
                     partnerReturnNote: reason,
                     status: client_1.AssignmentStatus.PENDING,
                     guideId: null,
@@ -1984,7 +2295,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         }
         if (actor.role !== client_1.RoleType.ADMIN && actor.role !== client_1.RoleType.OFFICE) {
             const tourStart = this.dispatchPolicy.dayRange(assignment.startDate).start;
-            if (Date.now() < tourStart.getTime()) {
+            if ((0, system_clock_util_1.systemNowMs)() < tourStart.getTime()) {
                 throw new common_1.BadRequestException('This tour has not started yet. Submit the report after the tour begins.');
             }
         }
@@ -2002,7 +2313,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             update: {
                 submittedById: actor.id,
                 submittedByName: actor.name,
-                submittedAt: new Date(),
+                submittedAt: (0, system_clock_util_1.systemNow)(),
                 actualPax: dto.actualPax,
                 pickupNotes: dto.pickupNotes,
                 distanceKm: dto.distanceKm,
@@ -2097,7 +2408,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             mimeType: file.mimetype || null,
             size: file.size ?? file.buffer.length,
             storageKey,
-            uploadedAt: new Date().toISOString(),
+            uploadedAt: (0, system_clock_util_1.systemNow)().toISOString(),
             uploadedByName: actor.name ?? actor.email ?? null,
         };
         await this.auditService.log({
@@ -2129,7 +2440,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 status: dto.status,
                 verifiedById: actor.id,
                 verifiedByName: actor.name,
-                verifiedAt: new Date(),
+                verifiedAt: (0, system_clock_util_1.systemNow)(),
                 verificationNotes: dto.verificationNotes,
             },
         });
@@ -2144,7 +2455,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                     data: {
                         finalizedById: actor.id,
                         finalizedByName: actor.name,
-                        finalizedAt: new Date(),
+                        finalizedAt: (0, system_clock_util_1.systemNow)(),
                     },
                 }),
             ]);
@@ -2172,7 +2483,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
             if (lines.length > 0 && payee.userId) {
                 const net = round2(collected - paid);
                 const flow = collected >= paid ? client_1.FeeFlowType.COLLECT_MONEY : client_1.FeeFlowType.PAY_MONEY;
-                const now = new Date();
+                const now = (0, system_clock_util_1.systemNow)();
                 await this.prisma.$transaction([
                     this.prisma.tourReport.update({
                         where: { id: report.id },
@@ -2322,7 +2633,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
                 evidenceImages: mergedEvidence,
                 finalizedById: actor.id,
                 finalizedByName: actor.name,
-                finalizedAt: new Date(),
+                finalizedAt: (0, system_clock_util_1.systemNow)(),
             };
             await tx.tourReport.update({
                 where: { assignmentId: id },
@@ -2349,7 +2660,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         return this.findOne(id);
     }
     async findMyAssignments(actor) {
-        const cutoff = new Date();
+        const cutoff = (0, system_clock_util_1.systemNow)();
         cutoff.setMonth(cutoff.getMonth() - 3);
         cutoff.setHours(0, 0, 0, 0);
         const where = {
@@ -2414,7 +2725,7 @@ let AssignmentsService = AssignmentsService_1 = class AssignmentsService {
         return enriched;
     }
     async findMyCalendar(actor, year, month) {
-        const now = new Date();
+        const now = (0, system_clock_util_1.systemNow)();
         const y = year ?? now.getFullYear();
         const m = month ?? now.getMonth() + 1;
         const start = new Date(y, m - 1, 1);
@@ -2582,6 +2893,7 @@ exports.AssignmentsService = AssignmentsService = AssignmentsService_1 = __decor
         notifications_gateway_1.NotificationsGateway, Object, drive_service_1.DriveService,
         mail_service_1.MailService,
         dispatch_policy_service_1.DispatchPolicyService,
-        guide_confirmation_service_1.GuideConfirmationService])
+        guide_confirmation_service_1.GuideConfirmationService,
+        transport_requests_service_1.TransportRequestsService])
 ], AssignmentsService);
 //# sourceMappingURL=assignments.service.js.map

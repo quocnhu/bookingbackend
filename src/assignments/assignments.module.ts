@@ -11,6 +11,7 @@ import { LeavesModule } from '@/leaves/leaves.module';
 import { AccountingModule } from '@/accounting/accounting.module';
 import { DriveModule } from '@/drive/drive.module';
 import { MailModule } from '@/mail/mail.module';
+import { TransportRequestsModule } from '@/transport-requests/transport-requests.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MailModule } from '@/mail/mail.module';
     AccountingModule,
     DriveModule,
     MailModule,
+    TransportRequestsModule,
   ],
   controllers: [AssignmentsController],
   providers: [

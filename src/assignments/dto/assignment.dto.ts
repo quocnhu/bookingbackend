@@ -38,18 +38,6 @@ export class CreateAssignmentDto {
 
   @IsOptional()
   @IsString()
-  vehicleId?: string;
-
-  @IsOptional()
-  @IsString()
-  providerId?: string;
-
-  @IsOptional()
-  @IsString()
-  driverId?: string;
-
-  @IsOptional()
-  @IsString()
   guideId?: string;
 
   @IsOptional()
@@ -91,18 +79,6 @@ export class UpdateAssignmentDto {
 
   @IsOptional()
   @IsString()
-  vehicleId?: string;
-
-  @IsOptional()
-  @IsString()
-  providerId?: string;
-
-  @IsOptional()
-  @IsString()
-  driverId?: string;
-
-  @IsOptional()
-  @IsString()
   guideId?: string;
 
   @IsOptional()
@@ -131,14 +107,9 @@ export class UpdateAssignmentStatusDto {
   @IsEnum(AssignmentStatus)
   status: AssignmentStatus;
 
-  /**
-   * ADMIN only: dispatch even if a freelance guide has not confirmed or an
-   * external provider request has not been marked ASSIGNED yet. A driver (and
-   * vehicle for external providers) is still required.
-   */
   @IsOptional()
-  @IsBoolean()
-  override?: boolean;
+  @IsString()
+  providerId?: string;
 }
 
 /** Enable/disable the creation source for all assignments on the Dispatch Board (Manual / Auto). */

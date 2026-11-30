@@ -5,9 +5,6 @@ export declare class CreateAssignmentDto {
     tourName?: string;
     startDate: string | Date;
     endDate: string | Date;
-    vehicleId?: string;
-    providerId?: string;
-    driverId?: string;
     guideId?: string;
     executionMode?: AssignmentExecutionMode;
     status?: AssignmentStatus;
@@ -20,9 +17,6 @@ export declare class UpdateAssignmentDto {
     tourName?: string;
     startDate?: string | Date;
     endDate?: string | Date;
-    vehicleId?: string;
-    providerId?: string;
-    driverId?: string;
     guideId?: string;
     executionMode?: AssignmentExecutionMode;
     status?: AssignmentStatus;
@@ -32,7 +26,7 @@ export declare class UpdateAssignmentDto {
 }
 export declare class UpdateAssignmentStatusDto {
     status: AssignmentStatus;
-    override?: boolean;
+    providerId?: string;
 }
 export declare class SetBoardOriginDto {
     origin: AssignmentOrigin;

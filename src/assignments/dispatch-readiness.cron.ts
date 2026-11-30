@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { systemNowMs } from '@/common/utils/system-clock.util';
 import { Cron } from '@nestjs/schedule';
 import {
   AssignmentExecutionMode,
@@ -161,7 +162,7 @@ export class DispatchReadinessCron {
       if (issues.length) crewIssues.set(assignment.id, issues);
     }
 
-    const now = Date.now();
+    const now = systemNowMs();
     const rows = assignments.map((assignment): DispatchReadinessRow => {
       const issues: string[] = [];
       const waiting = assignment.status === AssignmentStatus.WAITING_LIST;
@@ -177,7 +178,7 @@ export class DispatchReadinessCron {
         isUnpaidPayPalBooking(booking),
       );
 
-      if (waiting) issues.push('Waiting list — place after 05:00');
+      if (waiting) issues.push('Waiting list — place on an in-time bus');
       issues.push(...(crewIssues.get(assignment.id) ?? []));
       if (unpaid.length > 0) {
         const refs = unpaid
@@ -289,15 +290,11 @@ export class DispatchReadinessCron {
       },
       select: { id: true, email: true },
     });
-    const frontend = (
-      process.env.FRONTEND_URL ?? 'http://localhost:3000'
-    ).replace(/\/$/, '');
     const result = await this.mail.sendDispatchReadiness({
       to: admins.map((user) => user.email),
       dateKey,
       dateLabel: formatMailDate(tomorrow),
       rows,
-      actionUrl: `${frontend}/bookings?tab=assignments`,
     });
 
     const summary = `${issueCount} of ${rows.length} bus(es) for ${formatMailDate(tomorrow)} still need attention before the dispatch cutoff.`;

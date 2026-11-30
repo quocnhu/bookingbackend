@@ -12,6 +12,7 @@ var UnpaidBookingCleanupService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UnpaidBookingCleanupService = void 0;
 const common_1 = require("@nestjs/common");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const schedule_1 = require("@nestjs/schedule");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
@@ -60,7 +61,7 @@ let UnpaidBookingCleanupService = UnpaidBookingCleanupService_1 = class UnpaidBo
             this.running = false;
         }
     }
-    async runCleanup(now = new Date()) {
+    async runCleanup(now = (0, system_clock_util_1.systemNow)()) {
         const result = {
             scanned: 0,
             cancelled: 0,

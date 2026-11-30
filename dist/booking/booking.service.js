@@ -12,6 +12,7 @@ var BookingService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BookingService = void 0;
 const common_1 = require("@nestjs/common");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const node_crypto_1 = require("node:crypto");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
@@ -238,6 +239,7 @@ let BookingService = class BookingService {
         }
     }
     async createManual(data, actorId) {
+        this.assertNotPastDeparture(data.startingDate);
         const bookingRef = data.bookingRef ||
             data.confirmationCode ||
             this.randomBookingRef(data.tourType);
@@ -431,7 +433,7 @@ let BookingService = class BookingService {
                 unpaid,
                 autoCancelAt: autoCancelAt?.toISOString() ?? null,
                 canRetryPayment: unpaid
-                    ? Date.now() < (autoCancelAt?.getTime() ?? 0)
+                    ? (0, system_clock_util_1.systemNowMs)() < (autoCancelAt?.getTime() ?? 0)
                     : false,
             };
         });
@@ -466,7 +468,7 @@ let BookingService = class BookingService {
         const updated = await this.prisma.booking.update({
             where: { id },
             data: {
-                paymentCollectedAt: new Date(),
+                paymentCollectedAt: (0, system_clock_util_1.systemNow)(),
                 paymentCollectedById: actor.id,
                 paymentCollectedByName: actor.name ?? actor.email ?? null,
                 paymentMethod: dto.method ?? booking.paymentMethod ?? client_1.PaymentMethod.CASH,
@@ -521,7 +523,7 @@ let BookingService = class BookingService {
             ? client_1.PayerType.GUIDE
             : client_1.PayerType.STAFF;
         const method = dto.method ?? booking.paymentMethod ?? client_1.PaymentMethod.CASH;
-        const now = new Date();
+        const now = (0, system_clock_util_1.systemNow)();
         const updated = await this.prisma.$transaction(async (tx) => {
             const row = await tx.booking.update({
                 where: { id },
@@ -568,6 +570,44 @@ let BookingService = class BookingService {
         });
         void this.mail.sendBookingConfirmation(id);
         return updated;
+    }
+    async sendLateAcceptedMail(id, actor) {
+        const booking = await this.prisma.booking.findUnique({
+            where: { id },
+            select: {
+                id: true,
+                bookingRef: true,
+                lateBooking: true,
+                status: true,
+                mail: true,
+            },
+        });
+        if (!booking) {
+            throw new common_1.NotFoundException('Booking not found');
+        }
+        if (!booking.lateBooking) {
+            throw new common_1.BadRequestException('Only late bookings can be accepted by mail');
+        }
+        if (booking.status === client_1.BookingStatus.CANCELED) {
+            throw new common_1.BadRequestException('Canceled bookings cannot be accepted');
+        }
+        const result = await this.mail.sendBookingConfirmation(id, 'lateAccepted');
+        await this.auditService.log({
+            entityType: 'Booking',
+            entityId: id,
+            action: 'LATE_ACCEPTED_MAIL',
+            afterData: {
+                bookingRef: booking.bookingRef,
+                to: booking.mail,
+                result,
+            },
+            changedBy: actor.id,
+        });
+        return {
+            bookingRef: booking.bookingRef,
+            recipient: booking.mail,
+            ...result,
+        };
     }
     async resendBookingConfirmation(id, actor) {
         const booking = await this.prisma.booking.findUnique({
@@ -636,6 +676,7 @@ let BookingService = class BookingService {
         return booking;
     }
     async quoteWebsite(tourId, tourType, totalPax, startingDate) {
+        this.assertNotPastDeparture(startingDate);
         const tour = await this.prisma.tour.findUnique({
             where: { id: tourId },
             select: {
@@ -689,7 +730,7 @@ let BookingService = class BookingService {
         else if (!source || unit <= 0) {
             throw new common_1.BadRequestException('This tour type is not available');
         }
-        const now = Date.now();
+        const now = (0, system_clock_util_1.systemNowMs)();
         const startsAt = tour.promotionStartsAt
             ? new Date(tour.promotionStartsAt).getTime()
             : null;
@@ -745,7 +786,7 @@ let BookingService = class BookingService {
         }
         const seal = await this.dispatchPolicy.getSealInfo(start);
         if (seal.sealed && !dto.lateBooking) {
-            throw new common_1.BadRequestException(`This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply after 05:00.`);
+            throw new common_1.BadRequestException(`This departure is closed for normal bookings after ${seal.cutoffTime}. Tick the late-booking option to join the waiting list and get a reply once it is accepted or a seat is confirmed.`);
         }
         const range = this.dispatchPolicy.dayRange(start);
         if (!isGuest) {
@@ -770,7 +811,7 @@ let BookingService = class BookingService {
                     mail: { equals: guestEmail, mode: 'insensitive' },
                     parentBookingId: null,
                     status: { not: client_1.BookingStatus.CANCELED },
-                    createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+                    createdAt: { gte: new Date((0, system_clock_util_1.systemNowMs)() - 24 * 60 * 60 * 1000) },
                 },
             });
             if (recentGuests >= 3) {
@@ -807,7 +848,7 @@ let BookingService = class BookingService {
     }
     async issueGuestAccessToken(bookingId) {
         const token = (0, node_crypto_1.randomUUID)().replace(/-/g, '') + (0, node_crypto_1.randomUUID)().replace(/-/g, '');
-        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const expiresAt = new Date((0, system_clock_util_1.systemNowMs)() + 7 * 24 * 60 * 60 * 1000);
         await this.prisma.booking.update({
             where: { id: bookingId },
             data: { guestAccessToken: token, guestAccessTokenExpiresAt: expiresAt },
@@ -834,7 +875,7 @@ let BookingService = class BookingService {
         if (!booking)
             throw new common_1.NotFoundException('Booking not found');
         if (booking.guestAccessTokenExpiresAt &&
-            booking.guestAccessTokenExpiresAt.getTime() < Date.now()) {
+            booking.guestAccessTokenExpiresAt.getTime() < (0, system_clock_util_1.systemNowMs)()) {
             throw new common_1.ForbiddenException('This booking link has expired. Please contact support.');
         }
         const mode = await this.dispatchPolicy.getMode();
@@ -850,10 +891,11 @@ let BookingService = class BookingService {
             autoCancelAt: autoCancelAt?.toISOString() ?? null,
             canRetryPayment: unpaid &&
                 !!autoCancelAt &&
-                Date.now() <= autoCancelAt.getTime(),
+                (0, system_clock_util_1.systemNowMs)() <= autoCancelAt.getTime(),
         };
     }
     async create(dto, actor) {
+        this.assertNotPastDeparture(dto.startingDate);
         this.assertBookingContactFields(dto);
         await this.assertTourTypeOffered(dto.tourId, dto.tourType);
         await this.assertTotalPaxAllowed(dto.tourId, dto.tourType, dto.totalPax);
@@ -921,7 +963,7 @@ let BookingService = class BookingService {
                     method: booking.paymentMethod ?? client_1.PaymentMethod.CASH,
                     payerType: client_1.PayerType.CUSTOMER,
                     status: client_1.PaymentRecordStatus.PAID,
-                    paidAt: new Date(),
+                    paidAt: (0, system_clock_util_1.systemNow)(),
                     createdById: actor?.id ?? null,
                     note: 'Manual booking received at creation',
                 },
@@ -942,6 +984,17 @@ let BookingService = class BookingService {
     }
     looksGenerated(bookingRef) {
         return /^(PRV|GR|MB)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingRef);
+    }
+    assertNotPastDeparture(value) {
+        if (value == null || value === '')
+            return;
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            throw new common_1.BadRequestException('Invalid start date');
+        }
+        if (this.dispatchPolicy.dayKey(date) < this.dispatchPolicy.dayKey((0, system_clock_util_1.systemNow)())) {
+            throw new common_1.BadRequestException('Past departure dates cannot be booked. Please choose today or a future date.');
+        }
     }
     async assertTourTypeOffered(tourId, tourType) {
         const typePrices = await this.prisma.tourTypePrice.findMany({
@@ -1056,7 +1109,7 @@ let BookingService = class BookingService {
         }
         const userIds = [
             ...new Set(buses
-                .flatMap((bus) => [bus.driverId, bus.guideId])
+                .map((bus) => bus.guideId)
                 .filter((value) => Boolean(value))),
         ];
         if (userIds.length > 0) {
@@ -1066,9 +1119,6 @@ let BookingService = class BookingService {
             });
             const roleById = new Map(users.map((user) => [user.id, user.role]));
             for (const bus of buses) {
-                if (bus.driverId && roleById.get(bus.driverId) !== client_1.RoleType.DRIVER) {
-                    throw new common_1.BadRequestException('The selected driver is not a driver');
-                }
                 if (bus.guideId && roleById.get(bus.guideId) !== client_1.RoleType.TOUR_GUIDE) {
                     throw new common_1.BadRequestException('The selected guide is not a tour guide');
                 }
@@ -1079,21 +1129,14 @@ let BookingService = class BookingService {
         const endDate = new Date(startDate);
         endDate.setDate(endDate.getDate() + Math.max(0, durationDays - 1));
         const selectedGuides = new Set();
-        const selectedDrivers = new Set();
         for (const bus of buses) {
             const guideId = bus.guideId ?? null;
-            const driverId = bus.driverId ?? null;
             if (guideId && selectedGuides.has(guideId)) {
                 throw new common_1.BadRequestException('The same guide cannot take two buses on the same tour date');
             }
-            if (driverId && selectedDrivers.has(driverId)) {
-                throw new common_1.BadRequestException('The same driver cannot take two buses on the same tour date');
-            }
             if (guideId)
                 selectedGuides.add(guideId);
-            if (driverId)
-                selectedDrivers.add(driverId);
-            await (0, crew_availability_util_1.assertCrewAvailableForDates)(this.prisma, guideId, driverId, startDate, endDate, detachAssignmentId ?? undefined);
+            await (0, crew_availability_util_1.assertCrewAvailableForDates)(this.prisma, guideId, null, startDate, endDate, detachAssignmentId ?? undefined);
         }
         const executionMode = parent.tour?.requiresGuide === false
             ? client_1.AssignmentExecutionMode.COMPANY_DRIVER_ONLY
@@ -1139,12 +1182,9 @@ let BookingService = class BookingService {
                         tourName,
                         durationDays,
                         totalPax: busPax,
-                        driverId: bus.driverId ?? null,
                         guideId: executionMode === client_1.AssignmentExecutionMode.COMPANY_DRIVER_ONLY
                             ? null
                             : (bus.guideId ?? null),
-                        vehicleId: bus.vehicleId ?? null,
-                        providerId: bus.providerId ?? null,
                         createdWho: actorName,
                         tripNotes: bus.note?.trim() || `Private group bus for ${parent.bookingRef}`,
                     },
@@ -1197,6 +1237,9 @@ let BookingService = class BookingService {
     }
     async update(id, dto, actor) {
         const before = await this.findOne(id);
+        if (dto.startingDate != null) {
+            this.assertNotPastDeparture(dto.startingDate);
+        }
         await this.assertTotalPaxAllowed(dto.tourId ?? before.tourId, dto.tourType ?? before.tourType, dto.totalPax ?? before.totalPax);
         if (before.assignmentId) {
             const assignment = await this.prisma.assignment.findUnique({
@@ -1293,7 +1336,7 @@ let BookingService = class BookingService {
         const deadline = (0, cancellation_1.cancelDeadline)(booking.startingDate, hours);
         if (!deadline)
             return;
-        if (Date.now() <= deadline.getTime())
+        if ((0, system_clock_util_1.systemNowMs)() <= deadline.getTime())
             return;
         if (!override) {
             throw new common_1.BadRequestException(`Cancellation window closed — ${booking.bookingRef} departs on ${booking.startingDate.toISOString()} and can only be cancelled more than ${hours}h before departure (deadline ${deadline.toISOString()}).`);

@@ -62,7 +62,14 @@ async function clearData() {
     await tx.settlement.deleteMany({});
     await tx.tourReport.deleteMany({});
     await tx.notification.deleteMany({});
-    await tx.booking.updateMany({ data: { assignmentId: null, movedFromBusId: null, parentBookingId: null } });
+    await tx.booking.updateMany({
+      data: {
+        assignmentId: null,
+        movedFromBusId: null,
+        movedFromBusCode: null,
+        parentBookingId: null,
+      },
+    });
     await tx.assignment.deleteMany({});
     await tx.booking.deleteMany({});
     await tx.rawData.deleteMany({});

@@ -136,7 +136,7 @@ let MailService = MailService_1 = class MailService {
         }));
         return info.messageId;
     }
-    async sendBookingConfirmation(bookingId) {
+    async sendBookingConfirmation(bookingId, mode = 'confirmed') {
         try {
             if (!this.isEnabled())
                 return { sent: false, reason: 'DISABLED' };
@@ -153,7 +153,8 @@ let MailService = MailService_1 = class MailService {
             });
             if (!booking)
                 return { sent: false, reason: 'BOOKING_NOT_FOUND' };
-            if (booking.lateBooking &&
+            if (mode === 'confirmed' &&
+                booking.lateBooking &&
                 (!booking.assignment ||
                     booking.assignment.status === client_1.AssignmentStatus.WAITING_LIST)) {
                 return { sent: false, reason: 'WAITING_LIST' };
@@ -202,6 +203,7 @@ let MailService = MailService_1 = class MailService {
                     notes: booking.notes,
                     tourName: booking.tour?.name ?? booking.tourName,
                     durationDays: booking.tour?.durationDays,
+                    lateAccepted: mode === 'lateAccepted',
                 }, company);
                 const messageId = await this.deliver({
                     to,
@@ -210,7 +212,7 @@ let MailService = MailService_1 = class MailService {
                     html: rendered.html,
                     bookingRef: booking.bookingRef,
                 });
-                this.logger.log(`Booking confirmation sent for ${booking.bookingRef} to ${to} (${messageId})`);
+                this.logger.log(`${mode === 'lateAccepted' ? 'Late-booking acceptance' : 'Booking confirmation'} sent for ${booking.bookingRef} to ${to} (${messageId})`);
                 return { sent: true };
             }
             catch (error) {
@@ -250,8 +252,7 @@ let MailService = MailService_1 = class MailService {
                 message: input.message,
                 note: input.note,
                 reference: input.reference,
-                actionLabel: input.actionLabel,
-                actionUrl: input.actionUrl,
+                details: input.details,
                 company,
             });
             let sent = 0;
@@ -297,8 +298,6 @@ let MailService = MailService_1 = class MailService {
                 dateKey: input.dateKey,
                 dateLabel: input.dateLabel,
                 rows: input.rows,
-                actionLabel: 'Open dispatch board',
-                actionUrl: input.actionUrl,
                 company,
             });
             let sent = 0;

@@ -13,6 +13,7 @@ exports.DispatchPolicyService = exports.DISPATCH_TIMEZONE = exports.DEFAULT_DISP
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
 const prisma_service_1 = require("../prisma/prisma.service");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 exports.AUTO_DISPATCH_ENABLED_KEY = 'autoDispatchEnabled';
 exports.AUTO_DISPATCH_CRON_KEY = 'autoDispatchCron';
 exports.AUTO_MODE_ACTIVATED_AT_KEY = 'autoModeActivatedAt';
@@ -70,7 +71,7 @@ let DispatchPolicyService = class DispatchPolicyService {
     async getSealInfo(startDate) {
         const mode = await this.getMode();
         const window = this.dispatchWindow(startDate, mode.cutoffTime, mode.openTime);
-        const now = Date.now();
+        const now = (0, system_clock_util_1.systemNowMs)();
         const sealed = now >= window.closesAt.getTime();
         const urgent = !sealed && now >= window.closesAt.getTime() - 60 * 60 * 1000;
         return {
@@ -97,7 +98,7 @@ let DispatchPolicyService = class DispatchPolicyService {
         }
         const [cutoffHours, cutoffMinutes] = this.parseHhmm(requested);
         const [openHours, openMinutes] = this.hcmClockParts(opensAt);
-        const now = Date.now();
+        const now = (0, system_clock_util_1.systemNowMs)();
         return {
             open: now >= opensAt.getTime() && now <= closesAt.getTime(),
             opensAt,
@@ -141,13 +142,10 @@ let DispatchPolicyService = class DispatchPolicyService {
         return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     }
     todayHcm() {
-        return this.dayRange(new Date());
+        return this.dayRange((0, system_clock_util_1.systemNow)());
     }
     addDays(date, days) {
         return new Date(date.getTime() + days * DAY_MS);
-    }
-    latePlacementOpenAt(startDate) {
-        return new Date(this.dayRange(startDate).start.getTime() + 5 * 60 * 60 * 1000);
     }
     cronToCutoff(cron) {
         const parts = (cron ?? '').trim().split(/\s+/);

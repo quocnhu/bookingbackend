@@ -127,6 +127,7 @@ export declare class PaymentService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         })[];
         total: number;

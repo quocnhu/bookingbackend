@@ -17,8 +17,10 @@ const prisma_service_1 = require("../prisma/prisma.service");
 const audit_service_1 = require("../audit/audit.service");
 const mail_service_1 = require("../mail/mail.service");
 const transport_alert_template_1 = require("../mail/transport-alert.template");
+const mail_format_util_1 = require("../mail/mail-format.util");
 const notification_service_1 = require("../notifications/notification.service");
 const notifications_gateway_1 = require("../notifications/notifications.gateway");
+const system_clock_util_1 = require("../common/utils/system-clock.util");
 const query_guide_confirmation_dto_1 = require("./dto/query-guide-confirmation.dto");
 const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmationService {
@@ -149,6 +151,14 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
                 },
                 vehicle: { select: { plateNumber: true } },
                 provider: { select: { name: true, isCompany: true } },
+                bookings: {
+                    select: {
+                        bookingRef: true,
+                        customerName: true,
+                        hotelName: true,
+                        address: true,
+                    },
+                },
             },
         });
         if (!assignment)
@@ -162,10 +172,11 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
             assignment.status === client_1.AssignmentStatus.CANCELED) {
             return { requested: false, reason: 'FINISHED' };
         }
-        if (options?.reminder && (assignment.guideConfirmedAt || assignment.guideDeclinedAt)) {
+        if (options?.reminder &&
+            (assignment.guideConfirmedAt || assignment.guideDeclinedAt)) {
             return { requested: false, reason: 'ALREADY_RESPONDED' };
         }
-        const requestedAt = new Date();
+        const requestedAt = (0, system_clock_util_1.systemNow)();
         const companyGuide = assignment.guide.guideProfile?.type === client_1.GuideType.OFFICIAL;
         await this.prisma.assignment.update({
             where: { id: assignment.id },
@@ -185,20 +196,29 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
             : options?.reminder
                 ? 'Reminder: please confirm your tour assignment'
                 : 'New tour assignment — please confirm';
-        const when = this.formatWhen(assignment.startDate);
+        const tour = assignment.tourName ?? assignment.code ?? 'Tour';
+        const when = (0, mail_format_util_1.formatMailDateTime)(assignment.startDate);
+        const pickup = (0, mail_format_util_1.formatMailPickup)(assignment.pickupInfo, assignment.bookings);
         const details = [
-            assignment.tourName ?? assignment.code ?? 'Tour',
-            when,
-            assignment.vehicle?.plateNumber
-                ? `Vehicle ${assignment.vehicle.plateNumber}`
-                : null,
-            assignment.provider?.name ? `Provider ${assignment.provider.name}` : null,
-        ]
-            .filter(Boolean)
-            .join(' · ');
+            { label: 'Tour', value: tour, highlight: true },
+            { label: 'Departure', value: when },
+            { label: 'Guests', value: `${assignment.totalPax ?? 0} pax` },
+            ...(pickup ? [{ label: 'Pickup', value: pickup }] : []),
+            ...(assignment.vehicle?.plateNumber
+                ? [{ label: 'Vehicle', value: assignment.vehicle.plateNumber }]
+                : []),
+            ...(assignment.provider?.name
+                ? [{ label: 'Provider', value: assignment.provider.name }]
+                : []),
+        ];
         const body = companyGuide
-            ? `${details}. Your assignment is confirmed. Open My Trips for details.`
-            : `${details}. Open My Trips to confirm, or mark yourself unavailable so the operator can reassign.`;
+            ? `${tour} on ${when}. Your assignment is confirmed.`
+            : `${tour} on ${when}. Please confirm your assignment in the system, or mark yourself unavailable so the operator can reassign.`;
+        const mailMessage = companyGuide
+            ? 'Your tour assignment is confirmed. Review the trip details below.'
+            : options?.reminder
+                ? 'This is a reminder to confirm your tour assignment. Review the trip details below.'
+                : 'You have been assigned to this tour. Review the trip details below before confirming.';
         const notification = await this.notificationService.create(assignment.guide.id, client_1.NotificationType.GENERAL, title, body, {
             kind: 'GUIDE_CONFIRMATION_REQUEST',
             assignmentId: assignment.id,
@@ -208,21 +228,19 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
         let emailed = false;
         const to = (assignment.guide.email ?? '').trim();
         if (EMAIL_RE.test(to)) {
-            const frontend = (process.env.FRONTEND_URL ?? 'http://localhost:3000').replace(/\/$/, '');
             const result = await this.mail.sendTransportAlert({
                 to: [to],
                 title,
-                message: `${body}\n\n${details}`,
+                message: mailMessage,
                 note: companyGuide ? transport_alert_template_1.MAIL_LOGIN_DETAIL_NOTE : transport_alert_template_1.MAIL_LOGIN_CONFIRM_NOTE,
                 reference: assignment.code ?? assignment.id,
-                actionLabel: 'Open my trips',
-                actionUrl: `${frontend}/tour-guide/my-trips`,
+                details,
             });
             emailed = result.sent > 0;
             if (emailed) {
                 await this.prisma.assignment.update({
                     where: { id: assignment.id },
-                    data: { guideConfirmationEmailSentAt: new Date() },
+                    data: { guideConfirmationEmailSentAt: (0, system_clock_util_1.systemNow)() },
                 });
             }
         }
@@ -269,7 +287,7 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
         }
         if (assignment.guideConfirmedAt || assignment.guideDeclinedAt)
             return false;
-        const now = new Date();
+        const now = (0, system_clock_util_1.systemNow)();
         await this.prisma.assignment.update({
             where: { id: assignment.id },
             data: {
@@ -292,7 +310,7 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
         if (!assignment.guideId) {
             throw new common_1.BadRequestException('This trip has no tour guide assigned');
         }
-        const confirmedAt = new Date();
+        const confirmedAt = (0, system_clock_util_1.systemNow)();
         await this.prisma.assignment.update({
             where: { id: assignment.id },
             data: {
@@ -327,7 +345,7 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
         if (!assignment.guideId) {
             throw new common_1.BadRequestException('This trip has no tour guide assigned');
         }
-        const declinedAt = new Date();
+        const declinedAt = (0, system_clock_util_1.systemNow)();
         const note = (reason ?? '').trim().slice(0, 1000) || null;
         await this.prisma.assignment.update({
             where: { id: assignment.id },
@@ -386,7 +404,10 @@ let GuideConfirmationService = GuideConfirmationService_1 = class GuideConfirmat
     }
     async notifyAdmins(title, body, assignmentId) {
         const users = await this.prisma.user.findMany({
-            where: { role: { in: [client_1.RoleType.ADMIN, client_1.RoleType.OFFICE] }, isActive: true },
+            where: {
+                role: { in: [client_1.RoleType.ADMIN, client_1.RoleType.OFFICE] },
+                isActive: true,
+            },
             select: { id: true },
         });
         for (const user of users) {

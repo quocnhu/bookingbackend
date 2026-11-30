@@ -18,8 +18,6 @@ export interface DispatchReadinessData {
     dateKey: string;
     dateLabel: string;
     rows: DispatchReadinessRow[];
-    actionLabel?: string | null;
-    actionUrl?: string | null;
     company?: DispatchReadinessCompany | null;
 }
 export interface RenderedDispatchReadiness {

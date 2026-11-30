@@ -40,8 +40,19 @@ async function main() {
   // 4. Detach bookings from assignments (FK Booking.assignmentId + movedFromBusId)
   console.log('Detaching bookings from assignments...');
   await prisma.booking.updateMany({
-    where: { OR: [{ assignmentId: { not: null } }, { movedFromBusId: { not: null } }] },
-    data: { assignmentId: null, movedFromBusId: null, paxSequence: 0 },
+    where: {
+      OR: [
+        { assignmentId: { not: null } },
+        { movedFromBusId: { not: null } },
+        { movedFromBusCode: { not: null } },
+      ],
+    },
+    data: {
+      assignmentId: null,
+      movedFromBusId: null,
+      movedFromBusCode: null,
+      paxSequence: 0,
+    },
   });
 
   // 5. Assignments

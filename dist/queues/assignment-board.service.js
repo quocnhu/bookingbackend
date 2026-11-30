@@ -158,15 +158,29 @@ let AssignmentBoardService = AssignmentBoardService_1 = class AssignmentBoardSer
         const endDate = new Date(range.start);
         endDate.setDate(endDate.getDate() + Math.max(1, durationDays - 1));
         endDate.setHours(23, 59, 59, 999);
-        let waiting = await this.prisma.assignment.findFirst({
+        const candidates = await this.prisma.assignment.findMany({
             where: {
                 status: client_1.AssignmentStatus.WAITING_LIST,
                 tourName,
                 tourType: booking.tourType ?? null,
                 startDate: { gte: range.start, lte: range.end },
             },
-            orderBy: { createdAt: 'asc' },
+            include: {
+                bookings: { select: { id: true, totalPax: true, departureTime: true } },
+                vehicle: { select: { capacity: true } },
+            },
+            orderBy: [{ createdAt: 'asc' }],
         });
+        const requestedSlot = (booking.departureTime ?? '').trim() || null;
+        const sameSlot = (a) => {
+            if (!requestedSlot)
+                return true;
+            const slots = (a.bookings ?? [])
+                .map((b) => (b.departureTime ?? '').trim())
+                .filter(Boolean);
+            return slots.length === 0 || slots.includes(requestedSlot);
+        };
+        let waiting = candidates.find((a) => sameSlot(a) && this.canFit(a, booking.totalPax ?? 0)) ?? null;
         let created = false;
         if (!waiting) {
             const existing = await this.prisma.assignment.findMany({
@@ -180,7 +194,7 @@ let AssignmentBoardService = AssignmentBoardService_1 = class AssignmentBoardSer
             })
                 .filter((value) => Number.isFinite(value));
             const nextNumber = numbers.length ? Math.max(...numbers) + 1 : 1;
-            waiting = await this.prisma.assignment.create({
+            const createdWaiting = await this.prisma.assignment.create({
                 data: {
                     code: `Waiting List Bus ${nextNumber} — ${tourName}`,
                     startDate: range.start,
@@ -196,7 +210,12 @@ let AssignmentBoardService = AssignmentBoardService_1 = class AssignmentBoardSer
                     totalPax: 0,
                     createdWho: 'Automatic System (late booking)',
                 },
+                include: {
+                    bookings: { select: { id: true, totalPax: true, departureTime: true } },
+                    vehicle: { select: { capacity: true } },
+                },
             });
+            waiting = createdWaiting;
             created = true;
         }
         await this.attachBooking(waiting.id, bookingId, client_1.BookingStatus.PENDING);

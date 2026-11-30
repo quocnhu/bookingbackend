@@ -15,6 +15,7 @@ function paymentLabel(data) {
 function renderBookingConfirmation(data, company) {
     const tourName = (data.tourName ?? '').trim() || 'Your tour';
     const bookingRef = data.bookingRef.trim();
+    const isLateAccepted = data.lateAccepted === true;
     const customers = Number(data.totalPax) || 1;
     const total = (0, mail_format_util_1.formatMoney)(data.totalAmount, data.currency);
     const date = (0, mail_format_util_1.formatMailDate)(data.startingDate);
@@ -28,11 +29,16 @@ function renderBookingConfirmation(data, company) {
         company?.website ? `Website: ${company.website}` : null,
     ].filter((line) => Boolean(line));
     const pickupNote = 'Our tour guide will contact you soon to pick you up.';
-    const subject = `Booking ${bookingRef} confirmed — ${tourName}`;
+    const subject = isLateAccepted
+        ? `Late booking ${bookingRef} accepted — ${tourName}`
+        : `Booking ${bookingRef} confirmed — ${tourName}`;
+    const intro = isLateAccepted
+        ? `Thank you for your late booking request with ${companyNameSentence} We have accepted it and are placing it on a suitable bus.`
+        : `Thank you for booking with ${companyNameSentence} Your reservation is confirmed.`;
     const text = [
         `Hello ${data.customerName?.trim() || 'there'},`,
         '',
-        `Thank you for booking with ${companyNameSentence} Your reservation is confirmed.`,
+        intro,
         '',
         `Booking reference: ${bookingRef}`,
         `Tour: ${tourName}`,
@@ -70,15 +76,14 @@ function renderBookingConfirmation(data, company) {
             <tr>
               <td style="background:linear-gradient(135deg,#22D3EE,#3B82F6);padding:26px 28px">
                 <div style="font-size:22px;font-weight:700;color:#062A30;letter-spacing:0.4px">${(0, mail_format_util_1.escapeHtml)(companyName)}</div>
-                <div style="margin-top:6px;font-size:14px;color:#062A30;opacity:0.85">Booking confirmation</div>
+                <div style="margin-top:6px;font-size:14px;color:#062A30;opacity:0.85">${isLateAccepted ? 'Late booking accepted' : 'Booking confirmation'}</div>
               </td>
             </tr>
             <tr>
               <td style="padding:28px 28px 8px">
                 <p style="margin:0 0 10px;font-size:16px">Hello ${(0, mail_format_util_1.escapeHtml)(data.customerName?.trim() || 'there')},</p>
                 <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#40566b">
-                  Thank you for booking with ${(0, mail_format_util_1.escapeHtml)(companyNameSentence)}
-                  Your reservation is confirmed. Here are your booking details.
+                  ${(0, mail_format_util_1.escapeHtml)(intro)} Here are your booking details.
                 </p>
                 <div style="display:inline-block;background:#ecfeff;border:1px solid #67e8f9;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;color:#0c4a6e">
                   Booking reference: ${(0, mail_format_util_1.escapeHtml)(bookingRef)}
@@ -123,7 +128,7 @@ function renderBookingConfirmation(data, company) {
             </tr>
           </table>
           <div style="max-width:620px;margin-top:12px;font-size:11px;color:#8a9aa8;text-align:center">
-            This confirmation was sent because a tour was booked with ${(0, mail_format_util_1.escapeHtml)(companyName)}.
+            This ${isLateAccepted ? 'acceptance' : 'confirmation'} was sent because a tour was ${isLateAccepted ? 'requested late' : 'booked'} with ${(0, mail_format_util_1.escapeHtml)(companyName)}.
           </div>
         </td>
       </tr>

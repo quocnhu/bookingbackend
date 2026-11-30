@@ -127,6 +127,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }[]>;
     collectBookingPayment(id: string, dto: CollectBookingPaymentDto, actor: AuthenticatedUser): Promise<{
@@ -183,6 +184,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     confirmBookingPayment(id: string, dto: ConfirmBookingPaymentDto, actor: AuthenticatedUser): Promise<{
@@ -239,7 +241,14 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
+    }>;
+    sendLateAcceptedMail(id: string, actor: AuthenticatedUser): Promise<{
+        sent: boolean;
+        reason?: string;
+        bookingRef: string;
+        recipient: string | null;
     }>;
     resendBookingConfirmation(id: string, actor: AuthenticatedUser): Promise<{
         sent: boolean;
@@ -393,6 +402,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     private quoteWebsite;
@@ -468,6 +478,7 @@ export declare class BookingService {
             paxSequence: number;
             parentBookingId: string | null;
             movedFromBusId: string | null;
+            movedFromBusCode: string | null;
             emailDate: Date | null;
         };
         quote: {
@@ -573,6 +584,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     create(dto: CreateBookingDto, actor?: AuthenticatedUser): Promise<{
@@ -629,9 +641,11 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     private looksGenerated;
+    private assertNotPastDeparture;
     private assertTourTypeOffered;
     private assertTotalPaxAllowed;
     private assertBookingContactFields;
@@ -781,6 +795,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     update(id: string, dto: UpdateBookingDto, actor?: AuthenticatedUser): Promise<{
@@ -837,6 +852,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }>;
     private resolveHotelForBooking;
@@ -901,6 +917,7 @@ export declare class BookingService {
         paxSequence: number;
         parentBookingId: string | null;
         movedFromBusId: string | null;
+        movedFromBusCode: string | null;
         emailDate: Date | null;
     }[]>;
     remove(id: string, actor?: AuthenticatedUser): Promise<{

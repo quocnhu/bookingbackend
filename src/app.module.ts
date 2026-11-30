@@ -40,6 +40,7 @@ import { PartnersModule } from './partners/partners.module';
 import { GuideConfirmationModule } from './guide-confirmation/guide-confirmation.module';
 import { GuideHoldsModule } from './guide-holds/guide-holds.module';
 import { HotelsModule } from './hotels/hotels.module';
+import { SystemClockModule } from './common/system-clock/system-clock.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { HotelsModule } from './hotels/hotels.module';
     GuideConfirmationModule,
     GuideHoldsModule,
     HotelsModule,
+    SystemClockModule,
     ServeStaticModule.forRoot({
       rootPath: uploadRootPath(),
       serveRoot: '/uploads',
